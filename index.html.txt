@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard - Controle de Equipamentos e Calibração</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --primary: #0f4c81;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .container { max-width: 1400px; margin: 0 auto; }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 20px 24px;
+      border-radius: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    header .meta { font-size: 13px; opacity: 0.9; text-align: right; }
+
+    .filters {
+      background: var(--card);
+      padding: 16px;
+      border-radius: 10px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .filters label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    .filters select, .filters input {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--card);
+      padding: 18px;
+      border-radius: 10px;
+      border-left: 4px solid var(--primary);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .kpi.ok { border-left-color: var(--ok); }
+    .kpi.warn { border-left-color: var(--warn); }
+    .kpi.danger { border-left-color: var(--danger); }
+    .kpi span { font-size: 13px; color: var(--muted); display: block; margin-bottom: 6px; }
+    .kpi strong { font-size: 28px; }
+
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .chart-card {
+      background: var(--card);
+      padding: 18px;
+      border-radius: 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .chart-card h3 { margin: 0 0 12px; font-size: 15px; color: var(--text); }
+
+    .table-card {
+      background: var(--card);
+      padding: 18px;
+      border-radius: 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    tr:hover { background: #f8fafc; }
+
+    .badge {
+      padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; display: inline-block; white-space: nowrap;
+    }
+    .b-ok { background: #dcfce7; color: #166534; }
+    .b-warn { background: #fef3c7; color: #92400e; }
+    .b-danger { background: #fee2e2; color: #991b1b; }
+    .b-gray { background: #e2e8f0; color: #475569; }
+    #erroMsg { background: #fee2e2; color: #991b1b; padding: 12px; border-radius: 8px; display: none; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Registro de Equipamentos e Programa de Calibração</h1>
+        <small id="docInfo">FOR 122 REV 01</small>
+      </div>
+      <div class="meta" id="metaInfo">Carregando informações...</div>
+    </header>
+
+    <div id="erroMsg"></div>
+
+    <div class="filters">
+      <div>
+        <label>Buscar Equipamento ou TAG</label>
+        <input type="text" id="filtroBusca" placeholder="Ex: CE-001 ou Capela..." />
+      </div>
+      <div>
+        <label>Status</label>
+        <select id="filtroStatus"><option value="">Todos</option></select>
+      </div>
+      <div>
+        <label>Local</label>
+        <select id="filtroLocal"><option value="">Todos</option></select>
+      </div>
+      <div>
+        <label>Situação da Calibração</label>
+        <select id="filtroCalibracao">
+          <option value="">Todas</option>
+          <option value="EM_DIA">Em dia</option>
+          <option value="VENCENDO">Vencendo (próximos 60 dias)</option>
+          <option value="VENCIDO">Vencido</option>
+          <option value="NAO_APLICA">Não exige calibração</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi">
+        <span>Total de Equipamentos</span>
+        <strong id="kpiTotal">0</strong>
+      </div>
+      <div class="kpi ok">
+        <span>Em Uso</span>
+        <strong id="kpiEmUso">0</strong>
+      </div>
+      <div class="kpi ok">
+        <span>Calibração em Dia</span>
+        <strong id="kpiCalibrados">0</strong>
+      </div>
+      <div class="kpi warn">
+        <span>Vencendo em 60 dias</span>
+        <strong id="kpiVencendo">0</strong>
+      </div>
+      <div class="kpi danger">
+        <span>Calibração Vencida</span>
+        <strong id="kpiVencidos">0</strong>
+      </div>
+    </div>
+
+    <div class="charts">
+      <div class="chart-card">
+        <h3>Equipamentos por Status</h3>
+        <canvas id="chartStatus"></canvas>
+      </div>
+      <div class="chart-card">
+        <h3>Equipamentos por Local</h3>
+        <canvas id="chartLocal"></canvas>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <h3>Lista de Equipamentos (<span id="contagemTabela">0</span>)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>TAG</th>
+            <th>Equipamento / Instrumento</th>
+            <th>Marca / Modelo</th>
+            <th>Local</th>
+            <th>Status</th>
+            <th>Exige Calibração</th>
+            <th>Próxima Calibração</th>
+            <th>Situação</th>
+            <th>Observação</th>
+          </tr>
+        </thead>
+        <tbody id="tabelaCorpo"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const ARQUIVO_EXCEL = 'dados.xlsx';
+    let todosDados = [];
+    let chartStatusInst = null;
+    let chartLocalInst = null;
+
+    function limparTexto(val) {
+      if (val === undefined || val === null) return '';
+      const str = String(val).trim();
+      if (/^\.+$/.test(str) || str === '-') return '';
+      return str;
+    }
+
+    function parseDataBR(str) {
+      const m = str.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+      if (!m) return null;
+      return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+    }
+
+    function avaliarCalibracao(exige, proxCalib) {
+      const exigeNorm = exige.toLowerCase();
+      if (!exigeNorm.startsWith('sim')) {
+        return { codigo: 'NAO_APLICA', label: 'Não exige', badge: 'b-gray' };
+      }
+      if (!proxCalib) {
+        return { codigo: 'VENCIDO', label: 'Sem data / Pendente', badge: 'b-danger' };
+      }
+
+      // Pega todas as datas no texto (ex: "15/07/2026 à 15/01/2027") e usa a data final limite
+      const datas = proxCalib.match(/\d{2}\/\d{2}\/\d{4}/g);
+      if (!datas || datas.length === 0) {
+        return { codigo: 'EM_DIA', label: 'Calibrado', badge: 'b-ok' };
+      }
+
+      const dataLimite = parseDataBR(datas[datas.length - 1]);
+      const hoje = new Date();
+      hoje.setHours(0, 0, 0, 0);
+
+      const diffDias = Math.ceil((dataLimite - hoje) / (1000 * 60 * 60 * 24));
+
+      if (diffDias < 0) {
+        return { codigo: 'VENCIDO', label: `Vencido (${Math.abs(diffDias)}d)`, badge: 'b-danger' };
+      } else if (diffDias <= 60) {
+        return { codigo: 'VENCENDO', label: `Vence em ${diffDias}d`, badge: 'b-warn' };
+      } else {
+        return { codigo: 'EM_DIA', label: 'Em dia', badge: 'b-ok' };
+      }
+    }
+
+    function normalizarChave(obj, trecho) {
+      const chave = Object.keys(obj).find(k => k.toUpperCase().includes(trecho.toUpperCase()));
+      return chave ? limparTexto(obj[chave]) : '';
+    }
+
+    async function iniciar() {
+      try {
+        const resp = await fetch(`${ARQUIVO_EXCEL}?v=${Date.now()}`);
+        if (!resp.ok) throw new Error('Não foi possível encontrar o arquivo dados.xlsx na mesma pasta.');
+        const buffer = await resp.arrayBuffer();
+        const wb = XLSX.read(buffer, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+
+        // Lê metadados das células N1, N2, N3 se existirem
+        const n1 = ws['N1'] ? ws['N1'].v : '';
+        const n2 = ws['N2'] ? ws['N2'].v : '';
+        const n3 = ws['N3'] ? ws['N3'].v : '';
+        if (n1 || n2 || n3) {
+          document.getElementById('docInfo').textContent = n1;
+          document.getElementById('metaInfo').innerHTML = `${n2}<br>${n3}`;
+        }
+
+        // Lê a partir da linha 5 (índice 4)
+        const bruto = XLSX.utils.sheet_to_json(ws, { range: 4, defval: '' });
+
+        todosDados = bruto
+          .map(row => {
+            const tag = normalizarChave(row, 'TAG');
+            const equip = normalizarChave(row, 'EQUIPAMENTO');
+            const marca = normalizarChave(row, 'MARCA');
+            const modelo = normalizarChave(row, 'MODELO');
+            const local = normalizarChave(row, 'LOCAL') || 'Não informado';
+            const status = normalizarChave(row, 'STATUS') || 'Não informado';
+            const exige = normalizarChave(row, 'TEM QUE SER CALIBRADO');
+            const proxCalib = normalizarChave(row, 'PRÓXIMA CALIBRA');
+            const obs = normalizarChave(row, 'OBSERVA');
+            const sit = avaliarCalibracao(exige, proxCalib);
+
+            return { tag, equip, marca, modelo, local, status, exige, proxCalib, obs, sit };
+          })
+          .filter(item => item.tag || item.equip);
+
+        popularFiltros();
+        atualizarTela();
+      } catch (err) {
+        const box = document.getElementById('erroMsg');
+        box.style.display = 'block';
+        box.textContent = 'Erro ao carregar planilha: ' + err.message;
+      }
+    }
+
+    function popularFiltros() {
+      const statusSet = [...new Set(todosDados.map(d => d.status))].sort();
+      const localSet = [...new Set(todosDados.map(d => d.local))].sort();
+
+      const selStatus = document.getElementById('filtroStatus');
+      statusSet.forEach(s => selStatus.innerHTML += `<option value="${s}">${s}</option>`);
+
+      const selLocal = document.getElementById('filtroLocal');
+      localSet.forEach(l => selLocal.innerHTML += `<option value="${l}">${l}</option>`);
+
+      ['filtroBusca', 'filtroStatus', 'filtroLocal', 'filtroCalibracao'].forEach(id => {
+        document.getElementById(id).addEventListener('input', atualizarTela);
+      });
+    }
+
+    function atualizarTela() {
+      const busca = document.getElementById('filtroBusca').value.toLowerCase();
+      const fStatus = document.getElementById('filtroStatus').value;
+      const fLocal = document.getElementById('filtroLocal').value;
+      const fCalib = document.getElementById('filtroCalibracao').value;
+
+      const filtrados = todosDados.filter(d => {
+        const matchBusca = !busca || d.tag.toLowerCase().includes(busca) || d.equip.toLowerCase().includes(busca);
+        const matchStatus = !fStatus || d.status === fStatus;
+        const matchLocal = !fLocal || d.local === fLocal;
+        const matchCalib = !fCalib || d.sit.codigo === fCalib;
+        return matchBusca && matchStatus && matchLocal && matchCalib;
+      });
+
+      // KPIs
+      document.getElementById('kpiTotal').textContent = filtrados.length;
+      document.getElementById('kpiEmUso').textContent = filtrados.filter(d => d.status.toLowerCase() === 'em uso').length;
+      document.getElementById('kpiCalibrados').textContent = filtrados.filter(d => d.sit.codigo === 'EM_DIA').length;
+      document.getElementById('kpiVencendo').textContent = filtrados.filter(d => d.sit.codigo === 'VENCENDO').length;
+      document.getElementById('kpiVencidos').textContent = filtrados.filter(d => d.sit.codigo === 'VENCIDO').length;
+
+      // Tabela
+      document.getElementById('contagemTabela').textContent = filtrados.length;
+      const tbody = document.getElementById('tabelaCorpo');
+      tbody.innerHTML = filtrados.map(d => `
+        <tr>
+          <td><strong>${d.tag}</strong></td>
+          <td>${d.equip}</td>
+          <td>${[d.marca, d.modelo].filter(Boolean).join(' - ') || '-'}</td>
+          <td>${d.local}</td>
+          <td>${d.status}</td>
+          <td>${d.exige || '-'}</td>
+          <td>${d.proxCalib || '-'}</td>
+          <td><span class="badge ${d.sit.badge}">${d.sit.label}</span></td>
+          <td>${d.obs || '-'}</td>
+        </tr>
+      `).join('');
+
+      atualizarGraficos(filtrados);
+    }
+
+    function atualizarGraficos(dados) {
+      const porStatus = {};
+      const porLocal = {};
+      dados.forEach(d => {
+        porStatus[d.status] = (porStatus[d.status] || 0) + 1;
+        porLocal[d.local] = (porLocal[d.local] || 0) + 1;
+      });
+
+      if (chartStatusInst) chartStatusInst.destroy();
+      chartStatusInst = new Chart(document.getElementById('chartStatus'), {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(porStatus),
+          datasets: [{
+            data: Object.values(porStatus),
+            backgroundColor: ['#16a34a', '#f59e0b', '#64748b', '#0f4c81', '#dc2626']
+          }]
+        },
+        options: { plugins: { legend: { position: 'bottom' } } }
+      });
+
+      if (chartLocalInst) chartLocalInst.destroy();
+      chartLocalInst = new Chart(document.getElementById('chartLocal'), {
+        type: 'bar',
+        data: {
+          labels: Object.keys(porLocal),
+          datasets: [{
+            label: 'Qtd. Equipamentos',
+            data: Object.values(porLocal),
+            backgroundColor: '#0f4c81',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    iniciar();
+  </script>
+</body>
+</html>
