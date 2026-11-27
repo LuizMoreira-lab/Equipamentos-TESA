@@ -120,6 +120,9 @@
       border-radius: 10px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.06);
     }
+    .chart-card.full-width {
+      grid-column: 1 / -1;
+    }
     .chart-card h3 { margin: 0 0 12px; font-size: 15px; color: var(--text); }
 
     .table-card {
@@ -222,6 +225,10 @@
         <h3 id="tituloGrafLocal">Equipamentos por Local</h3>
         <canvas id="chartLocal"></canvas>
       </div>
+      <div class="chart-card full-width">
+        <h3 id="tituloGrafSituacao">Situação da Calibração</h3>
+        <canvas id="chartSituacao" style="max-height: 280px;"></canvas>
+      </div>
     </div>
 
     <div class="table-card">
@@ -252,6 +259,7 @@
     let dadosAtuais = [];
     let chartStatusInst = null;
     let chartLocalInst = null;
+    let chartSituacaoInst = null;
 
     function limparTexto(val) {
       if (val === undefined || val === null) return '';
@@ -366,6 +374,9 @@
       document.getElementById('labelTotal').textContent = isVidraria ? 'Total de Vidrarias' : 'Total de Equipamentos';
       document.getElementById('tituloGrafStatus').textContent = isVidraria ? 'Vidrarias por Status' : 'Equipamentos por Status';
       document.getElementById('tituloGrafLocal').textContent = isVidraria ? 'Vidrarias por Local' : 'Equipamentos por Local';
+      document.getElementById('tituloGrafSituacao').textContent = isVidraria
+        ? 'Situação da Calibração — Vidrarias'
+        : 'Situação da Calibração — Equipamentos';
       document.getElementById('tituloTabela').textContent = isVidraria ? 'Lista de Vidrarias' : 'Lista de Equipamentos';
       document.getElementById('colDescricao').textContent = isVidraria ? 'Identificação / Referência' : 'Equipamento / Instrumento';
 
@@ -461,9 +472,19 @@
     function atualizarGraficos(dados) {
       const porStatus = {};
       const porLocal = {};
+      const porSituacao = {
+        EM_DIA: 0,
+        VENCENDO: 0,
+        VENCIDO: 0,
+        NAO_APLICA: 0
+      };
+
       dados.forEach(d => {
         porStatus[d.status] = (porStatus[d.status] || 0) + 1;
         porLocal[d.local] = (porLocal[d.local] || 0) + 1;
+        if (porSituacao[d.sit.codigo] !== undefined) {
+          porSituacao[d.sit.codigo] += 1;
+        }
       });
 
       const locaisOrdenados = ordenarLocaisLabPrimeiro(Object.keys(porLocal));
@@ -496,6 +517,38 @@
         options: {
           indexAxis: 'y',
           plugins: { legend: { display: false } }
+        }
+      });
+
+      if (chartSituacaoInst) chartSituacaoInst.destroy();
+      chartSituacaoInst = new Chart(document.getElementById('chartSituacao'), {
+        type: 'bar',
+        data: {
+          labels: [
+            'Em dia',
+            'Vencendo em 60 dias',
+            'Vencido',
+            'Não exige calibração'
+          ],
+          datasets: [{
+            label: 'Quantidade',
+            data: [
+              porSituacao.EM_DIA,
+              porSituacao.VENCENDO,
+              porSituacao.VENCIDO,
+              porSituacao.NAO_APLICA
+            ],
+            backgroundColor: ['#16a34a', '#d97706', '#dc2626', '#94a3b8'],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, ticks: { precision: 0 } }
+          }
         }
       });
     }
