@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard - Controle de Equipamentos e Vidrarias</title>
+  <title>Programa de Calibração e Controle de Equipamentos</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
@@ -34,6 +34,18 @@
       flex-wrap: wrap;
       gap: 16px;
       margin-bottom: 16px;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .header-logo {
+      max-height: 48px;
+      width: auto;
+      border-radius: 6px;
+      background: #fff;
+      padding: 4px;
     }
     header h1 { margin: 0; font-size: 20px; }
     header .meta { font-size: 13px; opacity: 0.92; text-align: right; }
@@ -135,9 +147,13 @@
 <body>
   <div class="container">
     <header>
-      <div>
-        <h1 id="tituloModulo">Registro de Equipamentos e Programa de Calibração</h1>
-        <small id="docInfo">FOR 122 REV 01</small>
+      <div class="header-left">
+        <!-- Para exibir o logo, envie o arquivo (ex: logo.png) para o repositório e descomente a linha abaixo -->
+        <!-- <img src="logo.png" alt="Logo da Empresa" class="header-logo" /> -->
+        <div>
+          <h1 id="tituloModulo">Programa de Calibração e Controle de Equipamentos</h1>
+          <small id="docInfo">FOR 122 REV 01</small>
+        </div>
       </div>
       <div class="meta" id="metaInfo">Carregando informações...</div>
     </header>
@@ -289,6 +305,18 @@
       return wb.SheetNames.find(nome => nome.toUpperCase().includes(alvoNorm)) || wb.SheetNames[0];
     }
 
+    function ordenarLocaisLabPrimeiro(locais) {
+      return [...locais].sort((a, b) => {
+        const aEhLab = a.trim().toLowerCase().startsWith('lab');
+        const bEhLab = b.trim().toLowerCase().startsWith('lab');
+
+        if (aEhLab && !bEhLab) return -1;
+        if (!aEhLab && bEhLab) return 1;
+
+        return a.localeCompare(b, 'pt-BR', { sensitivity: 'base' });
+      });
+    }
+
     async function iniciar() {
       try {
         const resp = await fetch(`${ARQUIVO_EXCEL}?v=${Date.now()}`);
@@ -309,7 +337,6 @@
       document.getElementById('btnEquip').classList.toggle('active', novaAba === 'EQUIPAMENTO');
       document.getElementById('btnVidraria').classList.toggle('active', novaAba === 'VIDRARIA');
 
-      // Limpa filtros ao trocar de aba
       document.getElementById('filtroBusca').value = '';
       document.getElementById('filtroCalibracao').value = '';
 
@@ -320,18 +347,16 @@
       const nomeAbaReal = encontrarNomeAba(workbookGlobal, tipo);
       const ws = workbookGlobal.Sheets[nomeAbaReal];
 
-      // Metadados N1, N2, N3
       const n1 = ws['N1'] ? ws['N1'].v : 'FOR 122 REV 01';
       const n2 = ws['N2'] ? ws['N2'].v : '';
       const n3 = ws['N3'] ? ws['N3'].v : '';
       document.getElementById('docInfo').textContent = n1;
       document.getElementById('metaInfo').innerHTML = `${n2}${n3 ? '<br>' + n3 : ''}`;
 
-      // Ajusta textos conforme Equipamento ou Vidraria
       const isVidraria = tipo === 'VIDRARIA';
       document.getElementById('tituloModulo').textContent = isVidraria
-        ? 'Registro de Vidrarias e Programa de Calibração'
-        : 'Registro de Equipamentos e Programa de Calibração';
+        ? 'Programa de Calibração e Controle de Vidrarias'
+        : 'Programa de Calibração e Controle de Equipamentos';
       document.getElementById('labelBusca').textContent = isVidraria
         ? 'Buscar Vidraria (TAG ou Marca)'
         : 'Buscar Equipamento ou TAG';
@@ -360,7 +385,6 @@
           const obs = normalizarChave(row, 'OBSERVA');
           const sit = avaliarCalibracao(exige, proxCalib);
 
-          // Na aba VIDRARIA não há coluna "EQUIPAMENTO INSTRUMENTO", então usamos TAG/Marca
           const descricao = equipCol || (tag ? `Vidraria ${tag}` : marca);
 
           return { tag, descricao, marca, modelo, local, status, certificado, proxCalib, obs, sit };
@@ -372,8 +396,10 @@
     }
 
     function popularFiltros() {
-      const statusSet = [...new Set(dadosAtuais.map(d => d.status))].sort();
-      const localSet = [...new Set(dadosAtuais.map(d => d.local))].sort();
+      const statusSet = [...new Set(dadosAtuais.map(d => d.status))].sort((a, b) =>
+        a.localeCompare(b, 'pt-BR', { sensitivity: 'base' })
+      );
+      const localSet = ordenarLocaisLabPrimeiro([...new Set(dadosAtuais.map(d => d.local))]);
 
       const selStatus = document.getElementById('filtroStatus');
       selStatus.innerHTML = '<option value="">Todos</option>';
@@ -440,6 +466,8 @@
         porLocal[d.local] = (porLocal[d.local] || 0) + 1;
       });
 
+      const locaisOrdenados = ordenarLocaisLabPrimeiro(Object.keys(porLocal));
+
       if (chartStatusInst) chartStatusInst.destroy();
       chartStatusInst = new Chart(document.getElementById('chartStatus'), {
         type: 'doughnut',
@@ -457,10 +485,10 @@
       chartLocalInst = new Chart(document.getElementById('chartLocal'), {
         type: 'bar',
         data: {
-          labels: Object.keys(porLocal),
+          labels: locaisOrdenados,
           datasets: [{
             label: 'Quantidade',
-            data: Object.values(porLocal),
+            data: locaisOrdenados.map(loc => porLocal[loc]),
             backgroundColor: '#0f4c81',
             borderRadius: 6
           }]
