@@ -113,6 +113,7 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 16px;
       margin-bottom: 20px;
+      align-items: stretch;
     }
     @media (max-width: 820px) {
       .charts {
@@ -125,11 +126,25 @@
       border-radius: 10px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.06);
       min-width: 0;
+      display: flex;
+      flex-direction: column;
     }
     .chart-card.full-width {
       grid-column: 1 / -1;
     }
-    .chart-card h3 { margin: 0 0 12px; font-size: 15px; color: var(--text); }
+    .chart-card h3 { margin: 0 0 12px; font-size: 15px; color: var(--text); flex-shrink: 0; }
+
+    .chart-box-fill {
+      position: relative;
+      flex: 1;
+      min-height: 520px;
+      width: 100%;
+    }
+    .chart-box-situacao {
+      position: relative;
+      height: 280px;
+      width: 100%;
+    }
 
     .table-card {
       background: var(--card);
@@ -225,15 +240,21 @@
     <div class="charts">
       <div class="chart-card">
         <h3 id="tituloGrafStatus">Equipamentos por Status</h3>
-        <canvas id="chartStatus"></canvas>
+        <div class="chart-box-fill">
+          <canvas id="chartStatus"></canvas>
+        </div>
       </div>
       <div class="chart-card">
         <h3 id="tituloGrafLocal">Equipamentos por Local</h3>
-        <canvas id="chartLocal"></canvas>
+        <div class="chart-box-fill" id="boxLocal">
+          <canvas id="chartLocal"></canvas>
+        </div>
       </div>
       <div class="chart-card full-width">
         <h3 id="tituloGrafSituacao">Situação da Calibração</h3>
-        <canvas id="chartSituacao" style="max-height: 280px;"></canvas>
+        <div class="chart-box-situacao">
+          <canvas id="chartSituacao"></canvas>
+        </div>
       </div>
     </div>
 
@@ -494,6 +515,10 @@
       });
 
       const locaisOrdenados = ordenarLocaisLabPrimeiro(Object.keys(porLocal));
+      const boxLocal = document.getElementById('boxLocal');
+      if (boxLocal) {
+        boxLocal.style.minHeight = `${Math.max(520, locaisOrdenados.length * 26)}px`;
+      }
 
       if (chartStatusInst) chartStatusInst.destroy();
       chartStatusInst = new Chart(document.getElementById('chartStatus'), {
@@ -505,7 +530,11 @@
             backgroundColor: ['#16a34a', '#f59e0b', '#64748b', '#0f4c81', '#dc2626']
           }]
         },
-        options: { plugins: { legend: { position: 'bottom' } } }
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
       });
 
       if (chartLocalInst) chartLocalInst.destroy();
@@ -522,7 +551,14 @@
         },
         options: {
           indexAxis: 'y',
-          plugins: { legend: { display: false } }
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: {
+              ticks: { autoSkip: false }
+            }
+          }
         }
       });
 
