@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard - Controle de Equipamentos e Calibração</title>
+  <title>Dashboard - Controle de Equipamentos e Vidrarias</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
       --primary: #0f4c81;
+      --primary-dark: #093256;
       --bg: #f1f5f9;
       --card: #ffffff;
       --text: #1e293b;
@@ -31,11 +32,35 @@
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 20px;
+      gap: 16px;
+      margin-bottom: 16px;
     }
     header h1 { margin: 0; font-size: 20px; }
-    header .meta { font-size: 13px; opacity: 0.9; text-align: right; }
+    header .meta { font-size: 13px; opacity: 0.92; text-align: right; }
+
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
 
     .filters {
       background: var(--card);
@@ -49,7 +74,7 @@
     }
     .filters label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
     .filters select, .filters input {
-      width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px;
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; background: #fff;
     }
 
     .kpis {
@@ -111,17 +136,22 @@
   <div class="container">
     <header>
       <div>
-        <h1>Registro de Equipamentos e Programa de Calibração</h1>
+        <h1 id="tituloModulo">Registro de Equipamentos e Programa de Calibração</h1>
         <small id="docInfo">FOR 122 REV 01</small>
       </div>
       <div class="meta" id="metaInfo">Carregando informações...</div>
     </header>
 
+    <div class="tabs">
+      <button class="tab-btn active" id="btnEquip" onclick="trocarAba('EQUIPAMENTO')">Equipamentos</button>
+      <button class="tab-btn" id="btnVidraria" onclick="trocarAba('VIDRARIA')">Vidrarias</button>
+    </div>
+
     <div id="erroMsg"></div>
 
     <div class="filters">
       <div>
-        <label>Buscar Equipamento ou TAG</label>
+        <label id="labelBusca">Buscar Equipamento ou TAG</label>
         <input type="text" id="filtroBusca" placeholder="Ex: CE-001 ou Capela..." />
       </div>
       <div>
@@ -146,7 +176,7 @@
 
     <div class="kpis">
       <div class="kpi">
-        <span>Total de Equipamentos</span>
+        <span id="labelTotal">Total de Equipamentos</span>
         <strong id="kpiTotal">0</strong>
       </div>
       <div class="kpi ok">
@@ -169,26 +199,26 @@
 
     <div class="charts">
       <div class="chart-card">
-        <h3>Equipamentos por Status</h3>
+        <h3 id="tituloGrafStatus">Equipamentos por Status</h3>
         <canvas id="chartStatus"></canvas>
       </div>
       <div class="chart-card">
-        <h3>Equipamentos por Local</h3>
+        <h3 id="tituloGrafLocal">Equipamentos por Local</h3>
         <canvas id="chartLocal"></canvas>
       </div>
     </div>
 
     <div class="table-card">
-      <h3>Lista de Equipamentos (<span id="contagemTabela">0</span>)</h3>
+      <h3><span id="tituloTabela">Lista de Equipamentos</span> (<span id="contagemTabela">0</span>)</h3>
       <table>
         <thead>
           <tr>
             <th>TAG</th>
-            <th>Equipamento / Instrumento</th>
+            <th id="colDescricao">Equipamento / Instrumento</th>
             <th>Marca / Modelo</th>
             <th>Local</th>
             <th>Status</th>
-            <th>Exige Calibração</th>
+            <th>Nº Certificado</th>
             <th>Próxima Calibração</th>
             <th>Situação</th>
             <th>Observação</th>
@@ -201,7 +231,9 @@
 
   <script>
     const ARQUIVO_EXCEL = 'dados.xlsx';
-    let todosDados = [];
+    let workbookGlobal = null;
+    let abaAtual = 'EQUIPAMENTO';
+    let dadosAtuais = [];
     let chartStatusInst = null;
     let chartLocalInst = null;
 
@@ -227,7 +259,6 @@
         return { codigo: 'VENCIDO', label: 'Sem data / Pendente', badge: 'b-danger' };
       }
 
-      // Pega todas as datas no texto (ex: "15/07/2026 à 15/01/2027") e usa a data final limite
       const datas = proxCalib.match(/\d{2}\/\d{2}\/\d{4}/g);
       if (!datas || datas.length === 0) {
         return { codigo: 'EM_DIA', label: 'Calibrado', badge: 'b-ok' };
@@ -253,45 +284,19 @@
       return chave ? limparTexto(obj[chave]) : '';
     }
 
+    function encontrarNomeAba(wb, alvo) {
+      const alvoNorm = alvo.toUpperCase();
+      return wb.SheetNames.find(nome => nome.toUpperCase().includes(alvoNorm)) || wb.SheetNames[0];
+    }
+
     async function iniciar() {
       try {
         const resp = await fetch(`${ARQUIVO_EXCEL}?v=${Date.now()}`);
         if (!resp.ok) throw new Error('Não foi possível encontrar o arquivo dados.xlsx na mesma pasta.');
         const buffer = await resp.arrayBuffer();
-        const wb = XLSX.read(buffer, { type: 'array' });
-        const ws = wb.Sheets[wb.SheetNames[0]];
+        workbookGlobal = XLSX.read(buffer, { type: 'array' });
 
-        // Lê metadados das células N1, N2, N3 se existirem
-        const n1 = ws['N1'] ? ws['N1'].v : '';
-        const n2 = ws['N2'] ? ws['N2'].v : '';
-        const n3 = ws['N3'] ? ws['N3'].v : '';
-        if (n1 || n2 || n3) {
-          document.getElementById('docInfo').textContent = n1;
-          document.getElementById('metaInfo').innerHTML = `${n2}<br>${n3}`;
-        }
-
-        // Lê a partir da linha 5 (índice 4)
-        const bruto = XLSX.utils.sheet_to_json(ws, { range: 4, defval: '' });
-
-        todosDados = bruto
-          .map(row => {
-            const tag = normalizarChave(row, 'TAG');
-            const equip = normalizarChave(row, 'EQUIPAMENTO');
-            const marca = normalizarChave(row, 'MARCA');
-            const modelo = normalizarChave(row, 'MODELO');
-            const local = normalizarChave(row, 'LOCAL') || 'Não informado';
-            const status = normalizarChave(row, 'STATUS') || 'Não informado';
-            const exige = normalizarChave(row, 'TEM QUE SER CALIBRADO');
-            const proxCalib = normalizarChave(row, 'PRÓXIMA CALIBRA');
-            const obs = normalizarChave(row, 'OBSERVA');
-            const sit = avaliarCalibracao(exige, proxCalib);
-
-            return { tag, equip, marca, modelo, local, status, exige, proxCalib, obs, sit };
-          })
-          .filter(item => item.tag || item.equip);
-
-        popularFiltros();
-        atualizarTela();
+        carregarAba(abaAtual);
       } catch (err) {
         const box = document.getElementById('erroMsg');
         box.style.display = 'block';
@@ -299,18 +304,89 @@
       }
     }
 
+    function trocarAba(novaAba) {
+      abaAtual = novaAba;
+      document.getElementById('btnEquip').classList.toggle('active', novaAba === 'EQUIPAMENTO');
+      document.getElementById('btnVidraria').classList.toggle('active', novaAba === 'VIDRARIA');
+
+      // Limpa filtros ao trocar de aba
+      document.getElementById('filtroBusca').value = '';
+      document.getElementById('filtroCalibracao').value = '';
+
+      carregarAba(novaAba);
+    }
+
+    function carregarAba(tipo) {
+      const nomeAbaReal = encontrarNomeAba(workbookGlobal, tipo);
+      const ws = workbookGlobal.Sheets[nomeAbaReal];
+
+      // Metadados N1, N2, N3
+      const n1 = ws['N1'] ? ws['N1'].v : 'FOR 122 REV 01';
+      const n2 = ws['N2'] ? ws['N2'].v : '';
+      const n3 = ws['N3'] ? ws['N3'].v : '';
+      document.getElementById('docInfo').textContent = n1;
+      document.getElementById('metaInfo').innerHTML = `${n2}${n3 ? '<br>' + n3 : ''}`;
+
+      // Ajusta textos conforme Equipamento ou Vidraria
+      const isVidraria = tipo === 'VIDRARIA';
+      document.getElementById('tituloModulo').textContent = isVidraria
+        ? 'Registro de Vidrarias e Programa de Calibração'
+        : 'Registro de Equipamentos e Programa de Calibração';
+      document.getElementById('labelBusca').textContent = isVidraria
+        ? 'Buscar Vidraria (TAG ou Marca)'
+        : 'Buscar Equipamento ou TAG';
+      document.getElementById('filtroBusca').placeholder = isVidraria
+        ? 'Ex: AH8684, TESA 100 ou Laborglas...'
+        : 'Ex: CE-001 ou Capela...';
+      document.getElementById('labelTotal').textContent = isVidraria ? 'Total de Vidrarias' : 'Total de Equipamentos';
+      document.getElementById('tituloGrafStatus').textContent = isVidraria ? 'Vidrarias por Status' : 'Equipamentos por Status';
+      document.getElementById('tituloGrafLocal').textContent = isVidraria ? 'Vidrarias por Local' : 'Equipamentos por Local';
+      document.getElementById('tituloTabela').textContent = isVidraria ? 'Lista de Vidrarias' : 'Lista de Equipamentos';
+      document.getElementById('colDescricao').textContent = isVidraria ? 'Identificação / Referência' : 'Equipamento / Instrumento';
+
+      const bruto = XLSX.utils.sheet_to_json(ws, { range: 4, defval: '' });
+
+      dadosAtuais = bruto
+        .map(row => {
+          const tag = normalizarChave(row, 'TAG');
+          const equipCol = normalizarChave(row, 'EQUIPAMENTO');
+          const marca = normalizarChave(row, 'MARCA');
+          const modelo = normalizarChave(row, 'MODELO');
+          const local = normalizarChave(row, 'LOCAL') || 'Não informado';
+          const status = normalizarChave(row, 'STATUS') || 'Não informado';
+          const exige = normalizarChave(row, 'TEM QUE SER CALIBRADO');
+          const certificado = normalizarChave(row, 'CERTIFICADO');
+          const proxCalib = normalizarChave(row, 'PRÓXIMA CALIBRA');
+          const obs = normalizarChave(row, 'OBSERVA');
+          const sit = avaliarCalibracao(exige, proxCalib);
+
+          // Na aba VIDRARIA não há coluna "EQUIPAMENTO INSTRUMENTO", então usamos TAG/Marca
+          const descricao = equipCol || (tag ? `Vidraria ${tag}` : marca);
+
+          return { tag, descricao, marca, modelo, local, status, certificado, proxCalib, obs, sit };
+        })
+        .filter(item => item.tag || item.descricao);
+
+      popularFiltros();
+      atualizarTela();
+    }
+
     function popularFiltros() {
-      const statusSet = [...new Set(todosDados.map(d => d.status))].sort();
-      const localSet = [...new Set(todosDados.map(d => d.local))].sort();
+      const statusSet = [...new Set(dadosAtuais.map(d => d.status))].sort();
+      const localSet = [...new Set(dadosAtuais.map(d => d.local))].sort();
 
       const selStatus = document.getElementById('filtroStatus');
+      selStatus.innerHTML = '<option value="">Todos</option>';
       statusSet.forEach(s => selStatus.innerHTML += `<option value="${s}">${s}</option>`);
 
       const selLocal = document.getElementById('filtroLocal');
+      selLocal.innerHTML = '<option value="">Todos</option>';
       localSet.forEach(l => selLocal.innerHTML += `<option value="${l}">${l}</option>`);
 
       ['filtroBusca', 'filtroStatus', 'filtroLocal', 'filtroCalibracao'].forEach(id => {
-        document.getElementById(id).addEventListener('input', atualizarTela);
+        const el = document.getElementById(id);
+        el.oninput = atualizarTela;
+        el.onchange = atualizarTela;
       });
     }
 
@@ -320,32 +396,33 @@
       const fLocal = document.getElementById('filtroLocal').value;
       const fCalib = document.getElementById('filtroCalibracao').value;
 
-      const filtrados = todosDados.filter(d => {
-        const matchBusca = !busca || d.tag.toLowerCase().includes(busca) || d.equip.toLowerCase().includes(busca);
+      const filtrados = dadosAtuais.filter(d => {
+        const matchBusca = !busca
+          || d.tag.toLowerCase().includes(busca)
+          || d.descricao.toLowerCase().includes(busca)
+          || d.marca.toLowerCase().includes(busca);
         const matchStatus = !fStatus || d.status === fStatus;
         const matchLocal = !fLocal || d.local === fLocal;
         const matchCalib = !fCalib || d.sit.codigo === fCalib;
         return matchBusca && matchStatus && matchLocal && matchCalib;
       });
 
-      // KPIs
       document.getElementById('kpiTotal').textContent = filtrados.length;
       document.getElementById('kpiEmUso').textContent = filtrados.filter(d => d.status.toLowerCase() === 'em uso').length;
       document.getElementById('kpiCalibrados').textContent = filtrados.filter(d => d.sit.codigo === 'EM_DIA').length;
       document.getElementById('kpiVencendo').textContent = filtrados.filter(d => d.sit.codigo === 'VENCENDO').length;
       document.getElementById('kpiVencidos').textContent = filtrados.filter(d => d.sit.codigo === 'VENCIDO').length;
 
-      // Tabela
       document.getElementById('contagemTabela').textContent = filtrados.length;
       const tbody = document.getElementById('tabelaCorpo');
       tbody.innerHTML = filtrados.map(d => `
         <tr>
-          <td><strong>${d.tag}</strong></td>
-          <td>${d.equip}</td>
+          <td><strong>${d.tag || '-'}</strong></td>
+          <td>${d.descricao || '-'}</td>
           <td>${[d.marca, d.modelo].filter(Boolean).join(' - ') || '-'}</td>
           <td>${d.local}</td>
           <td>${d.status}</td>
-          <td>${d.exige || '-'}</td>
+          <td>${d.certificado || '-'}</td>
           <td>${d.proxCalib || '-'}</td>
           <td><span class="badge ${d.sit.badge}">${d.sit.label}</span></td>
           <td>${d.obs || '-'}</td>
@@ -382,7 +459,7 @@
         data: {
           labels: Object.keys(porLocal),
           datasets: [{
-            label: 'Qtd. Equipamentos',
+            label: 'Quantidade',
             data: Object.values(porLocal),
             backgroundColor: '#0f4c81',
             borderRadius: 6
