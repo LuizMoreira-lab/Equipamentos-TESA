@@ -280,7 +280,7 @@
   </div>
 
   <script>
-    const ARQUIVO_EXCEL = 'dados.xlsx';
+    const ARQUIVO_EXCEL = 'FOR 122 REV01 - Registro de Equipamentos e Programa de Calibração.xlsx';
     let workbookGlobal = null;
     let abaAtual = 'EQUIPAMENTO';
     let dadosAtuais = [];
@@ -354,8 +354,8 @@
 
     async function iniciar() {
       try {
-        const resp = await fetch(`${ARQUIVO_EXCEL}?v=${Date.now()}`);
-        if (!resp.ok) throw new Error('Não foi possível encontrar o arquivo dados.xlsx na mesma pasta.');
+        const resp = await fetch(`${encodeURIComponent(ARQUIVO_EXCEL)}?v=${Date.now()}`);
+        if (!resp.ok) throw new Error(`Não foi possível encontrar o arquivo "${ARQUIVO_EXCEL}" na mesma pasta.`);
         const buffer = await resp.arrayBuffer();
         workbookGlobal = XLSX.read(buffer, { type: 'array' });
 
@@ -595,6 +595,10 @@
       });
     }
 
+    iniciar();
+  </script>
+</body>
+</html>
     iniciar();
   </script>
 </body>
