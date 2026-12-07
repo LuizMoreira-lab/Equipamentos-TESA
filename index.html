@@ -304,15 +304,15 @@
     function avaliarCalibracao(exige, proxCalib) {
       const exigeNorm = exige.toLowerCase();
       if (!exigeNorm.startsWith('sim')) {
-        return { codigo: 'NAO_APLICA', label: 'Não exige', badge: 'b-gray' };
+        return { codigo: 'NAO_APLICA', label: 'Não exige', badge: 'b-gray', diffDias: Number.POSITIVE_INFINITY, dataLimite: null };
       }
       if (!proxCalib) {
-        return { codigo: 'VENCIDO', label: 'Sem data / Pendente', badge: 'b-danger' };
+        return { codigo: 'VENCIDO', label: 'Sem data / Pendente', badge: 'b-danger', diffDias: Number.NEGATIVE_INFINITY, dataLimite: null };
       }
 
       const datas = proxCalib.match(/\d{2}\/\d{2}\/\d{4}/g);
       if (!datas || datas.length === 0) {
-        return { codigo: 'EM_DIA', label: 'Calibrado', badge: 'b-ok' };
+        return { codigo: 'EM_DIA', label: 'Calibrado', badge: 'b-ok', diffDias: Number.POSITIVE_INFINITY, dataLimite: null };
       }
 
       const dataLimite = parseDataBR(datas[datas.length - 1]);
@@ -322,11 +322,11 @@
       const diffDias = Math.ceil((dataLimite - hoje) / (1000 * 60 * 60 * 24));
 
       if (diffDias < 0) {
-        return { codigo: 'VENCIDO', label: `Vencido (${Math.abs(diffDias)}d)`, badge: 'b-danger' };
+        return { codigo: 'VENCIDO', label: `Vencido (${Math.abs(diffDias)}d)`, badge: 'b-danger', diffDias, dataLimite };
       } else if (diffDias <= 60) {
-        return { codigo: 'VENCENDO', label: `Vence em ${diffDias}d`, badge: 'b-warn' };
+        return { codigo: 'VENCENDO', label: `Vence em ${diffDias}d`, badge: 'b-warn', diffDias, dataLimite };
       } else {
-        return { codigo: 'EM_DIA', label: 'Em dia', badge: 'b-ok' };
+        return { codigo: 'EM_DIA', label: 'Em dia', badge: 'b-ok', diffDias, dataLimite };
       }
     }
 
@@ -470,6 +470,15 @@
         const matchCalib = !fCalib || d.sit.codigo === fCalib;
         return matchBusca && matchStatus && matchLocal && matchCalib;
       });
+
+      if (fCalib) {
+        filtrados.sort((a, b) => {
+          if (a.sit.diffDias !== b.sit.diffDias) {
+            return a.sit.diffDias - b.sit.diffDias;
+          }
+          return a.tag.localeCompare(b.tag, 'pt-BR', { numeric: true, sensitivity: 'base' });
+        });
+      }
 
       document.getElementById('kpiTotal').textContent = filtrados.length;
       document.getElementById('kpiEmUso').textContent = filtrados.filter(d => d.status.toLowerCase() === 'em uso').length;
