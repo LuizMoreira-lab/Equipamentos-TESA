@@ -348,8 +348,18 @@
     let chartLocalInst = null;
     let chartSituacaoInst = null;
 
-    const fonteNegrito = { weight: 'bold', size: 12 };
+    const fonteNegrito = {
+      family: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+      weight: '700',
+      size: 12
+    };
     const corTextoNegrito = '#0f172a';
+
+    if (window.Chart && Chart.defaults) {
+      Chart.defaults.font.family = "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+      Chart.defaults.font.weight = '700';
+      Chart.defaults.color = corTextoNegrito;
+    }
 
     function limparTexto(val) {
       if (val === undefined || val === null) return '';
@@ -599,7 +609,6 @@
         data: {
           labels: Object.keys(porStatus),
           datasets: [{
-            label: 'Status',
             data: Object.values(porStatus),
             backgroundColor: ['#16a34a', '#f59e0b', '#64748b', '#0f4c81', '#dc2626']
           }]
@@ -635,36 +644,15 @@
           indexAxis: 'y',
           responsive: true,
           maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              display: true,
-              position: 'top',
-              labels: {
-                color: corTextoNegrito,
-                font: fonteNegrito
-              }
-            }
-          },
+          plugins: { legend: { display: false } },
           scales: {
             x: {
-              title: {
-                display: true,
-                text: 'Quantidade (X)',
-                color: corTextoNegrito,
-                font: fonteNegrito
-              },
               ticks: {
                 color: corTextoNegrito,
                 font: fonteNegrito
               }
             },
             y: {
-              title: {
-                display: true,
-                text: 'Local (Y)',
-                color: corTextoNegrito,
-                font: fonteNegrito
-              },
               ticks: {
                 autoSkip: false,
                 color: corTextoNegrito,
@@ -687,7 +675,7 @@
             'Não exige calibração'
           ],
           datasets: [{
-            label: 'Situação da Calibração',
+            label: 'Quantidade',
             data: [
               porSituacao.EM_DIA,
               porSituacao.VENCENDO,
@@ -702,24 +690,9 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              display: true,
-              position: 'top',
-              labels: {
-                color: corTextoNegrito,
-                font: fonteNegrito
-              }
-            }
-          },
+          plugins: { legend: { display: false } },
           scales: {
             x: {
-              title: {
-                display: true,
-                text: 'Situação (X)',
-                color: corTextoNegrito,
-                font: fonteNegrito
-              },
               ticks: {
                 color: corTextoNegrito,
                 font: fonteNegrito
@@ -727,12 +700,6 @@
             },
             y: {
               beginAtZero: true,
-              title: {
-                display: true,
-                text: 'Quantidade (Y)',
-                color: corTextoNegrito,
-                font: fonteNegrito
-              },
               ticks: {
                 precision: 0,
                 color: corTextoNegrito,
