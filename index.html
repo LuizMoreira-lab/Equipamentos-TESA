@@ -102,7 +102,7 @@
 
     .kpis {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
       gap: 16px;
       margin-bottom: 20px;
     }
@@ -220,6 +220,7 @@
           <option value="EM_DIA">Em dia</option>
           <option value="VENCENDO">Vencendo (próximos 60 dias)</option>
           <option value="VENCIDO">Vencido</option>
+          <option value="NAO_CALIBRADO">Não calibrado</option>
           <option value="NAO_APLICA">Não exige calibração</option>
         </select>
       </div>
@@ -243,7 +244,7 @@
         <strong id="kpiVencendo">0</strong>
       </div>
       <div class="kpi danger">
-        <span>Calibração Vencida</span>
+        <span>Vencido / Não Calibrado</span>
         <strong id="kpiVencidos">0</strong>
       </div>
     </div>
@@ -302,7 +303,7 @@
     function limparTexto(val) {
       if (val === undefined || val === null) return '';
       const str = String(val).trim();
-      if (/^\.+$/.test(str) || str === '-') return '';
+      if (/^\.+$/.test(str) || /^\*+$/.test(str) || str === '-') return '';
       return str;
     }
 
@@ -312,18 +313,17 @@
       return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
     }
 
-    function avaliarCalibracao(exige, proxCalib) {
+    function avaliarCalibracao(exige, estaCalibrado, proxCalib) {
       const exigeNorm = exige.toLowerCase();
       if (!exigeNorm.startsWith('sim')) {
         return { codigo: 'NAO_APLICA', label: 'Não exige', badge: 'b-gray', diffDias: Number.POSITIVE_INFINITY, dataLimite: null };
       }
-      if (!proxCalib) {
-        return { codigo: 'VENCIDO', label: 'Sem data / Pendente', badge: 'b-danger', diffDias: Number.NEGATIVE_INFINITY, dataLimite: null };
-      }
 
-      const datas = proxCalib.match(/\d{2}\/\d{2}\/\d{4}/g);
-      if (!datas || datas.length === 0) {
-        return { codigo: 'EM_DIA', label: 'Calibrado', badge: 'b-ok', diffDias: Number.POSITIVE_INFINITY, dataLimite: null };
+      const calibNorm = estaCalibrado.toLowerCase();
+      const datas = proxCalib ? proxCalib.match(/\d{2}\/\d{2}\/\d{4}/g) : null;
+
+      if (calibNorm.startsWith('n') || calibNorm.startsWith('não') || calibNorm.startsWith('nao') || !proxCalib || !datas || datas.length === 0) {
+        return { codigo: 'NAO_CALIBRADO', label: 'Não calibrado', badge: 'b-danger', diffDias: -999999, dataLimite: null };
       }
 
       const dataLimite = parseDataBR(datas[datas.length - 1]);
@@ -428,11 +428,12 @@
           const modelo = normalizarChave(row, 'MODELO');
           const local = normalizarChave(row, 'LOCAL') || 'Não informado';
           const status = normalizarChave(row, 'STATUS') || 'Não informado';
-          const exige = normalizarChave(row, 'TEM QUE SER CALIBRADO');
+          const exige = normalizarChave(row, 'EXIGE CALIBRA') || normalizarChave(row, 'TEM QUE SER CALIBRADO');
+          const estaCalibrado = normalizarChave(row, 'ESTÁ CALIBRADO') || normalizarChave(row, 'ESTA CALIBRADO') || normalizarChave(row, 'CALIBRADO');
           const certificado = normalizarChave(row, 'CERTIFICADO');
           const proxCalib = normalizarChave(row, 'PRÓXIMA CALIBRA');
           const obs = normalizarChave(row, 'OBSERVA');
-          const sit = avaliarCalibracao(exige, proxCalib);
+          const sit = avaliarCalibracao(exige, estaCalibrado, proxCalib);
 
           const descricao = equipCol || (tag ? `Vidraria ${tag}` : marca);
 
@@ -495,7 +496,7 @@
       document.getElementById('kpiEmUso').textContent = filtrados.filter(d => d.status.toLowerCase() === 'em uso').length;
       document.getElementById('kpiCalibrados').textContent = filtrados.filter(d => d.sit.codigo === 'EM_DIA').length;
       document.getElementById('kpiVencendo').textContent = filtrados.filter(d => d.sit.codigo === 'VENCENDO').length;
-      document.getElementById('kpiVencidos').textContent = filtrados.filter(d => d.sit.codigo === 'VENCIDO').length;
+      document.getElementById('kpiVencidos').textContent = filtrados.filter(d => d.sit.codigo === 'VENCIDO' || d.sit.codigo === 'NAO_CALIBRADO').length;
 
       document.getElementById('contagemTabela').textContent = filtrados.length;
       const tbody = document.getElementById('tabelaCorpo');
@@ -523,6 +524,7 @@
         EM_DIA: 0,
         VENCENDO: 0,
         VENCIDO: 0,
+        NAO_CALIBRADO: 0,
         NAO_APLICA: 0
       };
 
@@ -590,6 +592,7 @@
             'Em dia',
             'Vencendo em 60 dias',
             'Vencido',
+            'Não calibrado',
             'Não exige calibração'
           ],
           datasets: [{
@@ -598,9 +601,10 @@
               porSituacao.EM_DIA,
               porSituacao.VENCENDO,
               porSituacao.VENCIDO,
+              porSituacao.NAO_CALIBRADO,
               porSituacao.NAO_APLICA
             ],
-            backgroundColor: ['#16a34a', '#d97706', '#dc2626', '#94a3b8'],
+            backgroundColor: ['#16a34a', '#d97706', '#dc2626', '#991b1b', '#94a3b8'],
             borderRadius: 6
           }]
         },
