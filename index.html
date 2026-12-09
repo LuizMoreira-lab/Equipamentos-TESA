@@ -10,8 +10,8 @@
     :root {
       --primary: #0f4c81;
       --primary-dark: #093256;
-      --bg: #f1f5f9;
-      --card: #ffffff;
+      --bg: #ffffff;
+      --card: #f1f5f9;
       --text: #1e293b;
       --muted: #64748b;
       --border: #e2e8f0;
@@ -34,7 +34,7 @@
     header {
       background: var(--primary);
       color: #fff;
-      padding: 12px 20px;
+      padding: 14px 20px;
       border-radius: 10px;
       display: flex;
       justify-content: space-between;
@@ -58,29 +58,28 @@
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      min-height: 54px;
+      min-height: 104px;
       margin-left: auto;
     }
     .header-logo {
-      max-height: 52px;
-      max-width: 220px;
+      max-height: 110px;
+      max-width: 360px;
       width: auto;
       height: auto;
       object-fit: contain;
       border-radius: 8px;
-      background: #fff;
-      padding: 4px 10px;
+      background: #ffffff;
+      padding: 4px 8px;
       display: block;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
     }
     .logo-placeholder {
-      height: 52px;
-      padding: 0 16px;
+      height: 104px;
+      padding: 0 24px;
       border-radius: 8px;
       border: 1px dashed #94a3b8;
-      background: #ffffff;
+      background: var(--card);
       color: var(--muted);
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 600;
       display: flex;
       align-items: center;
@@ -116,15 +115,16 @@
       background: var(--card);
       padding: 16px;
       border-radius: 10px;
+      border: 1px solid var(--border);
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
       gap: 12px;
       margin-bottom: 20px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
     }
     .filters label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
     .filters select, .filters input {
-      width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; background: #fff;
+      width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; background: #ffffff;
     }
 
     .kpis {
@@ -137,8 +137,9 @@
       background: var(--card);
       padding: 18px;
       border-radius: 10px;
+      border: 1px solid var(--border);
       border-left: 4px solid var(--primary);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
     }
     .kpi.ok { border-left-color: var(--ok); }
     .kpi.warn { border-left-color: var(--warn); }
@@ -171,7 +172,8 @@
       background: var(--card);
       padding: 18px;
       border-radius: 10px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
       min-width: 0;
       display: flex;
       flex-direction: column;
@@ -197,13 +199,14 @@
       background: var(--card);
       padding: 18px;
       border-radius: 10px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
       overflow-x: auto;
     }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
-    th { background: #f8fafc; font-weight: 600; color: var(--muted); white-space: nowrap; }
-    tr:hover { background: #f8fafc; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #cbd5e1; }
+    th { background: #e2e8f0; font-weight: 600; color: var(--text); white-space: nowrap; }
+    tr:hover { background: #ffffff; }
 
     .badge {
       padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; display: inline-block; white-space: nowrap;
