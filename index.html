@@ -203,6 +203,57 @@
       box-shadow: 0 1px 2px rgba(0,0,0,0.04);
       overflow-x: auto;
     }
+    .table-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .table-header h3 { margin: 0; font-size: 16px; }
+    .table-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-action {
+      background: #ffffff;
+      color: var(--text);
+      border: 1px solid #cbd5e1;
+      padding: 7px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-action:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .btn-action.primary-btn {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+    .btn-action.primary-btn:hover {
+      background: var(--primary-dark);
+      border-color: var(--primary-dark);
+      color: #ffffff;
+    }
+
+    .print-summary {
+      display: none;
+      margin-bottom: 12px;
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #f8fafc;
+      font-size: 12px;
+      color: #0f172a;
+    }
+
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #cbd5e1; }
     th { background: #e2e8f0; font-weight: 600; color: var(--text); white-space: nowrap; }
@@ -216,6 +267,53 @@
     .b-danger { background: #fee2e2; color: #991b1b; }
     .b-gray { background: #e2e8f0; color: #475569; }
     #erroMsg { background: #fee2e2; color: #991b1b; padding: 12px; border-radius: 8px; display: none; margin-bottom: 16px; }
+
+    @media print {
+      @page {
+        size: landscape;
+        margin: 10mm;
+      }
+      body {
+        background: #ffffff !important;
+        padding: 0 !important;
+        color: #000000 !important;
+      }
+      .top-bar,
+      .tabs,
+      .filters,
+      .kpis,
+      .charts,
+      .table-actions,
+      #erroMsg {
+        display: none !important;
+      }
+      .print-summary {
+        display: block !important;
+        background: #ffffff !important;
+        border-color: #64748b !important;
+      }
+      .table-card {
+        background: #ffffff !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        overflow: visible !important;
+      }
+      table {
+        font-size: 11px;
+      }
+      th, td {
+        padding: 6px 8px;
+        border-bottom: 1px solid #94a3b8;
+      }
+      th {
+        background: #f1f5f9 !important;
+        color: #000000 !important;
+      }
+      .badge {
+        border: 1px solid #64748b;
+      }
+    }
   </style>
 </head>
 <body>
@@ -319,7 +417,16 @@
     </div>
 
     <div class="table-card">
-      <h3><span id="tituloTabela">Lista de Equipamentos</span> (<span id="contagemTabela">0</span>)</h3>
+      <div class="table-header">
+        <h3><span id="tituloTabela">Lista de Equipamentos</span> (<span id="contagemTabela">0</span>)</h3>
+        <div class="table-actions">
+          <button type="button" class="btn-action" onclick="limparFiltros()">Limpar filtros</button>
+          <button type="button" class="btn-action" onclick="exportarFiltrados('xlsx')">Exportar Excel (.xlsx)</button>
+          <button type="button" class="btn-action" onclick="exportarFiltrados('csv')">Exportar CSV</button>
+          <button type="button" class="btn-action primary-btn" onclick="imprimirFiltrados()">Imprimir filtrados</button>
+        </div>
+      </div>
+      <div id="resumoImpressao" class="print-summary"></div>
       <table>
         <thead>
           <tr>
@@ -344,6 +451,7 @@
     let workbookGlobal = null;
     let abaAtual = 'EQUIPAMENTO';
     let dadosAtuais = [];
+    let dadosFiltradosAtuais = [];
     let chartStatusInst = null;
     let chartLocalInst = null;
     let chartSituacaoInst = null;
@@ -450,6 +558,83 @@
       carregarAba(novaAba);
     }
 
+    function limparFiltros() {
+      document.getElementById('filtroBusca').value = '';
+      document.getElementById('filtroStatus').value = '';
+      document.getElementById('filtroLocal').value = '';
+      document.getElementById('filtroCalibracao').value = '';
+      atualizarTela();
+    }
+
+    function montarLinhasExportacao(lista) {
+      const isVidraria = abaAtual === 'VIDRARIA';
+      return lista.map(d => ({
+        'TAG': d.tag || '-',
+        [isVidraria ? 'Identificação / Referência' : 'Equipamento / Instrumento']: d.descricao || '-',
+        'Marca / Modelo': [d.marca, d.modelo].filter(Boolean).join(' - ') || '-',
+        'Local': d.local || '-',
+        'Status': d.status || '-',
+        'Nº Certificado': d.certificado || '-',
+        'Próxima Calibração': d.proxCalib || '-',
+        'Situação': d.sit.label || '-',
+        'Observação': d.obs || '-'
+      }));
+    }
+
+    function exportarFiltrados(formato) {
+      if (!dadosFiltradosAtuais.length) {
+        alert('Não há itens filtrados para exportar.');
+        return;
+      }
+      const linhas = montarLinhasExportacao(dadosFiltradosAtuais);
+      const ws = XLSX.utils.json_to_sheet(linhas);
+      const dataHoje = new Date().toISOString().slice(0, 10);
+      const nomeBase = `${abaAtual.toLowerCase()}_filtrados_${dataHoje}`;
+
+      if (formato === 'csv') {
+        const csv = XLSX.utils.sheet_to_csv(ws, { FS: ';' });
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${nomeBase}.csv`;
+        link.click();
+        URL.revokeObjectURL(url);
+        return;
+      }
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Filtrados');
+      XLSX.writeFile(wb, `${nomeBase}.xlsx`);
+    }
+
+    function atualizarResumoImpressao(totalItens) {
+      const busca = document.getElementById('filtroBusca').value.trim();
+      const fStatus = document.getElementById('filtroStatus').value;
+      const fLocal = document.getElementById('filtroLocal').value;
+      const selCalib = document.getElementById('filtroCalibracao');
+      const fCalibLabel = selCalib.value ? selCalib.options[selCalib.selectedIndex].text : 'Todas';
+      const docInfo = document.getElementById('docInfo').textContent;
+      const agora = new Date().toLocaleString('pt-BR');
+
+      const partesFiltro = [
+        `Aba: ${abaAtual === 'VIDRARIA' ? 'Vidrarias' : 'Equipamentos'}`,
+        `Busca: ${busca || 'Nenhuma'}`,
+        `Status: ${fStatus || 'Todos'}`,
+        `Local: ${fLocal || 'Todos'}`,
+        `Situação: ${fCalibLabel}`
+      ];
+
+      document.getElementById('resumoImpressao').innerHTML =
+        `<strong>${document.getElementById('tituloModulo').textContent}</strong> (${docInfo}) — Emitido em ${agora} | <strong>${totalItens}</strong> registro(s)<br>` +
+        `<span>Filtros aplicados: ${partesFiltro.join(' • ')}</span>`;
+    }
+
+    function imprimirFiltrados() {
+      atualizarResumoImpressao(dadosFiltradosAtuais.length);
+      window.print();
+    }
+
     function carregarAba(tipo) {
       const nomeAbaReal = encontrarNomeAba(workbookGlobal, tipo);
       const ws = workbookGlobal.Sheets[nomeAbaReal];
@@ -553,6 +738,8 @@
         });
       }
 
+      dadosFiltradosAtuais = filtrados;
+
       document.getElementById('kpiTotal').textContent = filtrados.length;
       document.getElementById('kpiEmUso').textContent = filtrados.filter(d => d.status.toLowerCase() === 'em uso').length;
       document.getElementById('kpiCalibrados').textContent = filtrados.filter(d => d.sit.codigo === 'EM_DIA').length;
@@ -575,6 +762,7 @@
         </tr>
       `).join('');
 
+      atualizarResumoImpressao(filtrados.length);
       atualizarGraficos(filtrados);
     }
 
