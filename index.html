@@ -16,6 +16,7 @@
       --muted: #64748b;
       --border: #e2e8f0;
       --ok: #16a34a;
+      --info: #0284c7;
       --warn: #d97706;
       --danger: #dc2626;
     }
@@ -214,8 +215,34 @@
     .table-header h3 { margin: 0; font-size: 16px; }
     .table-actions {
       display: flex;
+      align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+    }
+    .sort-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 3px 6px;
+    }
+    .sort-group label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .sort-group select {
+      border: none;
+      background: transparent;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      padding: 4px 2px;
+      cursor: pointer;
+      outline: none;
     }
     .btn-action {
       background: #ffffff;
@@ -257,12 +284,15 @@
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #cbd5e1; }
     th { background: #e2e8f0; font-weight: 600; color: var(--text); white-space: nowrap; }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { background: #cbd5e1; color: #0f172a; }
     tr:hover { background: #ffffff; }
 
     .badge {
       padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; display: inline-block; white-space: nowrap;
     }
     .b-ok { background: #dcfce7; color: #166534; }
+    .b-info { background: #e0f2fe; color: #075985; }
     .b-warn { background: #fef3c7; color: #92400e; }
     .b-danger { background: #fee2e2; color: #991b1b; }
     .b-gray { background: #e2e8f0; color: #475569; }
@@ -364,6 +394,7 @@
         <select id="filtroCalibracao">
           <option value="">Todas</option>
           <option value="EM_DIA">Em dia</option>
+          <option value="VENCENDO_6M">Vencendo em 6 meses</option>
           <option value="VENCENDO">Vencendo (próximos 60 dias)</option>
           <option value="VENCIDO">Vencido</option>
           <option value="NAO_CALIBRADO">Não calibrado</option>
@@ -420,6 +451,19 @@
       <div class="table-header">
         <h3><span id="tituloTabela">Lista de Equipamentos</span> (<span id="contagemTabela">0</span>)</h3>
         <div class="table-actions">
+          <div class="sort-group">
+            <label for="ordenarCampo">Ordenar por:</label>
+            <select id="ordenarCampo" onchange="atualizarTela()">
+              <option value="urgencia">Urgência / Prazo</option>
+              <option value="tag">TAG</option>
+              <option value="descricao">Descrição</option>
+              <option value="local">Local</option>
+              <option value="status">Status</option>
+              <option value="proxCalib">Próxima Calibração</option>
+              <option value="situacao">Situação</option>
+            </select>
+            <button type="button" class="btn-action" id="btnDirecaoOrdem" onclick="alternarDirecaoOrdem()" title="Alternar ordem crescente ou decrescente">Crescente ↑</button>
+          </div>
           <button type="button" class="btn-action" onclick="limparFiltros()">Limpar filtros</button>
           <button type="button" class="btn-action" onclick="exportarFiltrados('xlsx')">Exportar Excel (.xlsx)</button>
           <button type="button" class="btn-action" onclick="exportarFiltrados('csv')">Exportar CSV</button>
@@ -430,14 +474,14 @@
       <table>
         <thead>
           <tr>
-            <th>TAG</th>
-            <th id="colDescricao">Equipamento / Instrumento</th>
+            <th class="sortable" onclick="ordenarPorColuna('tag')">TAG <span id="ind-tag"></span></th>
+            <th class="sortable" id="colDescricao" onclick="ordenarPorColuna('descricao')">Equipamento / Instrumento <span id="ind-descricao"></span></th>
             <th>Marca / Modelo</th>
-            <th>Local</th>
-            <th>Status</th>
+            <th class="sortable" onclick="ordenarPorColuna('local')">Local <span id="ind-local"></span></th>
+            <th class="sortable" onclick="ordenarPorColuna('status')">Status <span id="ind-status"></span></th>
             <th>Nº Certificado</th>
-            <th>Próxima Calibração</th>
-            <th>Situação</th>
+            <th class="sortable" onclick="ordenarPorColuna('proxCalib')">Próxima Calibração <span id="ind-proxCalib"></span></th>
+            <th class="sortable" onclick="ordenarPorColuna('situacao')">Situação <span id="ind-situacao"></span></th>
             <th>Observação</th>
           </tr>
         </thead>
@@ -452,6 +496,7 @@
     let abaAtual = 'EQUIPAMENTO';
     let dadosAtuais = [];
     let dadosFiltradosAtuais = [];
+    let ordemAsc = true;
     let chartStatusInst = null;
     let chartLocalInst = null;
     let chartSituacaoInst = null;
@@ -505,6 +550,8 @@
         return { codigo: 'VENCIDO', label: `Vencido (${Math.abs(diffDias)}d)`, badge: 'b-danger', diffDias, dataLimite };
       } else if (diffDias <= 60) {
         return { codigo: 'VENCENDO', label: `Vence em ${diffDias}d`, badge: 'b-warn', diffDias, dataLimite };
+      } else if (diffDias <= 180) {
+        return { codigo: 'VENCENDO_6M', label: `Vence em 6 meses (${diffDias}d)`, badge: 'b-info', diffDias, dataLimite };
       } else {
         return { codigo: 'EM_DIA', label: 'Em dia', badge: 'b-ok', diffDias, dataLimite };
       }
@@ -529,6 +576,73 @@
         if (!aEhLab && bEhLab) return 1;
 
         return a.localeCompare(b, 'pt-BR', { sensitivity: 'base' });
+      });
+    }
+
+    function atualizarBotaoEIndicadoresOrdem() {
+      const btn = document.getElementById('btnDirecaoOrdem');
+      if (btn) {
+        btn.textContent = ordemAsc ? 'Crescente ↑' : 'Decrescente ↓';
+      }
+      const campoAtual = document.getElementById('ordenarCampo').value;
+      ['tag', 'descricao', 'local', 'status', 'proxCalib', 'situacao'].forEach(col => {
+        const ind = document.getElementById(`ind-${col}`);
+        if (ind) {
+          ind.textContent = campoAtual === col ? (ordemAsc ? '↑' : '↓') : '';
+        }
+      });
+    }
+
+    function alternarDirecaoOrdem() {
+      ordemAsc = !ordemAsc;
+      atualizarTela();
+    }
+
+    function ordenarPorColuna(campo) {
+      const selectCampo = document.getElementById('ordenarCampo');
+      if (selectCampo.value === campo) {
+        ordemAsc = !ordemAsc;
+      } else {
+        selectCampo.value = campo;
+        ordemAsc = true;
+      }
+      atualizarTela();
+    }
+
+    function ordenarRegistros(lista) {
+      const campo = document.getElementById('ordenarCampo').value;
+      const fator = ordemAsc ? 1 : -1;
+
+      return [...lista].sort((a, b) => {
+        let cmp = 0;
+
+        if (campo === 'urgencia') {
+          cmp = a.sit.diffDias - b.sit.diffDias;
+          if (cmp === 0) {
+            cmp = a.tag.localeCompare(b.tag, 'pt-BR', { numeric: true, sensitivity: 'base' });
+          }
+          return cmp * fator;
+        }
+
+        if (campo === 'proxCalib') {
+          const tA = a.sit.dataLimite ? a.sit.dataLimite.getTime() : (ordemAsc ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY);
+          const tB = b.sit.dataLimite ? b.sit.dataLimite.getTime() : (ordemAsc ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY);
+          if (tA !== tB) return (tA - tB) * fator;
+          return a.tag.localeCompare(b.tag, 'pt-BR', { numeric: true, sensitivity: 'base' }) * fator;
+        }
+
+        if (campo === 'situacao') {
+          cmp = a.sit.label.localeCompare(b.sit.label, 'pt-BR', { sensitivity: 'base' });
+        } else {
+          const valA = a[campo] || '';
+          const valB = b[campo] || '';
+          cmp = valA.localeCompare(valB, 'pt-BR', { numeric: true, sensitivity: 'base' });
+        }
+
+        if (cmp === 0) {
+          cmp = a.tag.localeCompare(b.tag, 'pt-BR', { numeric: true, sensitivity: 'base' });
+        }
+        return cmp * fator;
       });
     }
 
@@ -662,7 +776,7 @@
         ? 'Situação da Calibração — Vidrarias'
         : 'Situação da Calibração — Equipamentos';
       document.getElementById('tituloTabela').textContent = isVidraria ? 'Lista de Vidrarias' : 'Lista de Equipamentos';
-      document.getElementById('colDescricao').textContent = isVidraria ? 'Identificação / Referência' : 'Equipamento / Instrumento';
+      document.getElementById('colDescricao').innerHTML = (isVidraria ? 'Identificação / Referência' : 'Equipamento / Instrumento') + ' <span id="ind-descricao"></span>';
 
       const bruto = XLSX.utils.sheet_to_json(ws, { range: 4, defval: '' });
 
@@ -718,7 +832,7 @@
       const fLocal = document.getElementById('filtroLocal').value;
       const fCalib = document.getElementById('filtroCalibracao').value;
 
-      const filtrados = dadosAtuais.filter(d => {
+      let filtrados = dadosAtuais.filter(d => {
         const matchBusca = !busca
           || d.tag.toLowerCase().includes(busca)
           || d.descricao.toLowerCase().includes(busca)
@@ -729,15 +843,8 @@
         return matchBusca && matchStatus && matchLocal && matchCalib;
       });
 
-      if (fCalib) {
-        filtrados.sort((a, b) => {
-          if (a.sit.diffDias !== b.sit.diffDias) {
-            return a.sit.diffDias - b.sit.diffDias;
-          }
-          return a.tag.localeCompare(b.tag, 'pt-BR', { numeric: true, sensitivity: 'base' });
-        });
-      }
-
+      filtrados = ordenarRegistros(filtrados);
+      atualizarBotaoEIndicadoresOrdem();
       dadosFiltradosAtuais = filtrados;
 
       document.getElementById('kpiTotal').textContent = filtrados.length;
@@ -771,6 +878,7 @@
       const porLocal = {};
       const porSituacao = {
         EM_DIA: 0,
+        VENCENDO_6M: 0,
         VENCENDO: 0,
         VENCIDO: 0,
         NAO_CALIBRADO: 0,
@@ -857,6 +965,7 @@
         data: {
           labels: [
             'Em dia',
+            'Vencendo em 6 meses',
             'Vencendo em 60 dias',
             'Vencido',
             'Não calibrado',
@@ -866,12 +975,13 @@
             label: 'Quantidade',
             data: [
               porSituacao.EM_DIA,
+              porSituacao.VENCENDO_6M,
               porSituacao.VENCENDO,
               porSituacao.VENCIDO,
               porSituacao.NAO_CALIBRADO,
               porSituacao.NAO_APLICA
             ],
-            backgroundColor: ['#16a34a', '#d97706', '#dc2626', '#991b1b', '#94a3b8'],
+            backgroundColor: ['#16a34a', '#0284c7', '#d97706', '#dc2626', '#991b1b', '#94a3b8'],
             borderRadius: 6
           }]
         },
