@@ -154,14 +154,95 @@
       border-radius: 10px;
       border: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
       gap: 12px;
       margin-bottom: 20px;
       box-shadow: 0 1px 2px rgba(0,0,0,0.04);
     }
     .filters label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
-    .filters select, .filters input {
+    .filters input {
       width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; background: #ffffff;
+    }
+
+    .multi-filter {
+      position: relative;
+    }
+    .multi-btn {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+      background: #ffffff;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .multi-btn span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .multi-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      max-height: 280px;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+      z-index: 40;
+      padding: 6px;
+    }
+    .multi-filter.open .multi-panel {
+      display: block;
+    }
+    .multi-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--text);
+      margin: 0 !important;
+    }
+    .multi-option:hover {
+      background: var(--card);
+    }
+    .multi-option input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+      accent-color: var(--primary);
+    }
+    .multi-actions {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 6px 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 4px;
+    }
+    .multi-actions button {
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+    .multi-actions button:hover {
+      text-decoration: underline;
     }
 
     .kpis {
@@ -374,25 +455,37 @@
         <label>Buscar ID da Amostra</label>
         <input type="text" id="filtroBusca" placeholder="Ex: 448531 ou rádio..." />
       </div>
-      <div>
-        <label>Laboratório Externo</label>
-        <select id="filtroLab"><option value="">Todos</option></select>
+
+      <div class="multi-filter" id="mfLab">
+        <label>Laboratório Externo (múltiplos)</label>
+        <button type="button" class="multi-btn" onclick="toggleMultiFilter('mfLab', event)">
+          <span id="txtLab">Todos</span> ▾
+        </button>
+        <div class="multi-panel" id="panelLab"></div>
       </div>
-      <div>
-        <label>Status</label>
-        <select id="filtroStatus"><option value="">Todos</option></select>
+
+      <div class="multi-filter" id="mfStatus">
+        <label>Status (múltiplos)</label>
+        <button type="button" class="multi-btn" onclick="toggleMultiFilter('mfStatus', event)">
+          <span id="txtStatus">Todos</span> ▾
+        </button>
+        <div class="multi-panel" id="panelStatus"></div>
       </div>
-      <div>
-        <label>Cadeia de Custódia</label>
-        <select id="filtroCC">
-          <option value="">Todas</option>
-          <option value="SIM">SIM</option>
-          <option value="NAO">NÃO / Em branco</option>
-        </select>
+
+      <div class="multi-filter" id="mfCc">
+        <label>Cadeia de Custódia (múltiplos)</label>
+        <button type="button" class="multi-btn" onclick="toggleMultiFilter('mfCc', event)">
+          <span id="txtCc">Todas</span> ▾
+        </button>
+        <div class="multi-panel" id="panelCc"></div>
       </div>
-      <div>
-        <label>Mês (Data de Envio)</label>
-        <select id="filtroMes"><option value="">Todos</option></select>
+
+      <div class="multi-filter" id="mfMes">
+        <label>Mês — Data de Envio (múltiplos)</label>
+        <button type="button" class="multi-btn" onclick="toggleMultiFilter('mfMes', event)">
+          <span id="txtMes">Todos</span> ▾
+        </button>
+        <div class="multi-panel" id="panelMes"></div>
       </div>
     </div>
 
@@ -478,12 +571,31 @@
 
   <script>
     const ARQUIVO_EXCEL = 'FOR 184 REV 00 - Controle de Amostras Enviadas para Laboratório Externo - 2026.xlsx';
+    const OPCOES_CC = [
+      { value: 'SIM', label: 'SIM' },
+      { value: 'NAO', label: 'NÃO / Em branco' }
+    ];
     const LIMITE_RENDER_TABELA = 500;
+
     let dadosAtuais = [];
     let dadosFiltradosAtuais = [];
     let ordemAsc = false;
     let chartStatusInst = null;
     let chartLabInst = null;
+
+    const selecionados = {
+      lab: new Set(),
+      status: new Set(),
+      cc: new Set(),
+      mes: new Set()
+    };
+
+    const CONFIG_MULTI = {
+      lab: { panelId: 'panelLab', txtId: 'txtLab', mfId: 'mfLab', padrao: 'Todos' },
+      status: { panelId: 'panelStatus', txtId: 'txtStatus', mfId: 'mfStatus', padrao: 'Todos' },
+      cc: { panelId: 'panelCc', txtId: 'txtCc', mfId: 'mfCc', padrao: 'Todas' },
+      mes: { panelId: 'panelMes', txtId: 'txtMes', mfId: 'mfMes', padrao: 'Todos' }
+    };
 
     const fonteNegrito = {
       family: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
@@ -505,12 +617,21 @@
       menu.querySelector('.nav-trigger').setAttribute('aria-expanded', String(aberto));
     }
 
+    function toggleMultiFilter(id, event) {
+      event.stopPropagation();
+      const alvo = document.getElementById(id);
+      const jaAberto = alvo.classList.contains('open');
+      document.querySelectorAll('.multi-filter').forEach(el => el.classList.remove('open'));
+      if (!jaAberto) alvo.classList.add('open');
+    }
+
     document.addEventListener('click', () => {
       const menu = document.getElementById('menuDashboards');
       if (menu) {
         menu.classList.remove('open');
         menu.querySelector('.nav-trigger').setAttribute('aria-expanded', 'false');
       }
+      document.querySelectorAll('.multi-filter').forEach(el => el.classList.remove('open'));
     });
 
     function limparTexto(val) {
@@ -627,6 +748,77 @@
       }
     }
 
+    function renderizarMultiPainel(tipo, opcoes) {
+      const cfg = CONFIG_MULTI[tipo];
+      const panel = document.getElementById(cfg.panelId);
+      const acoes = `
+        <div class="multi-actions">
+          <button type="button" onclick="limparMulti('${tipo}', event)">Limpar</button>
+          <button type="button" onclick="fecharMulti('${tipo}', event)">OK</button>
+        </div>
+      `;
+      const itens = opcoes.map(op => {
+        const valor = typeof op === 'string' ? op : op.value;
+        const rotulo = typeof op === 'string' ? op : op.label;
+        const checked = selecionados[tipo].has(valor) ? 'checked' : '';
+        return `
+          <label class="multi-option" onclick="event.stopPropagation()">
+            <input type="checkbox" value="${valor.replace(/"/g, '&quot;')}" ${checked} onchange="onToggleMulti('${tipo}', this)" />
+            <span>${rotulo}</span>
+          </label>
+        `;
+      }).join('');
+      panel.innerHTML = acoes + itens;
+      atualizarRotuloMulti(tipo);
+    }
+
+    function onToggleMulti(tipo, checkbox) {
+      if (checkbox.checked) selecionados[tipo].add(checkbox.value);
+      else selecionados[tipo].delete(checkbox.value);
+      atualizarRotuloMulti(tipo);
+      atualizarTela();
+    }
+
+    function limparMulti(tipo, event) {
+      event.stopPropagation();
+      selecionados[tipo].clear();
+      sincronizarCheckboxes();
+      atualizarTela();
+    }
+
+    function fecharMulti(tipo, event) {
+      event.stopPropagation();
+      document.getElementById(CONFIG_MULTI[tipo].mfId).classList.remove('open');
+    }
+
+    function sincronizarCheckboxes() {
+      Object.keys(CONFIG_MULTI).forEach(tipo => {
+        const panel = document.getElementById(CONFIG_MULTI[tipo].panelId);
+        panel.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+          cb.checked = selecionados[tipo].has(cb.value);
+        });
+        atualizarRotuloMulti(tipo);
+      });
+    }
+
+    function atualizarRotuloMulti(tipo) {
+      const cfg = CONFIG_MULTI[tipo];
+      const el = document.getElementById(cfg.txtId);
+      const vals = [...selecionados[tipo]];
+      if (!vals.length) {
+        el.textContent = cfg.padrao;
+      } else if (vals.length === 1) {
+        if (tipo === 'cc') {
+          const found = OPCOES_CC.find(o => o.value === vals[0]);
+          el.textContent = found ? found.label : vals[0];
+        } else {
+          el.textContent = vals[0];
+        }
+      } else {
+        el.textContent = `${vals.length} selecionados`;
+      }
+    }
+
     function popularFiltros() {
       const labs = [...new Set(dadosAtuais.map(d => d.lab))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
       const statuses = [...new Set(dadosAtuais.map(d => d.status))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -636,28 +828,18 @@
         return (ab - aa) || (mb - ma);
       });
 
-      const selLab = document.getElementById('filtroLab');
-      labs.forEach(l => selLab.innerHTML += `<option value="${l}">${l}</option>`);
+      renderizarMultiPainel('lab', labs);
+      renderizarMultiPainel('status', statuses);
+      renderizarMultiPainel('cc', OPCOES_CC);
+      renderizarMultiPainel('mes', meses);
 
-      const selStatus = document.getElementById('filtroStatus');
-      statuses.forEach(s => selStatus.innerHTML += `<option value="${s}">${s}</option>`);
-
-      const selMes = document.getElementById('filtroMes');
-      meses.forEach(m => selMes.innerHTML += `<option value="${m}">${m}</option>`);
-
-      ['filtroBusca', 'filtroLab', 'filtroStatus', 'filtroCC', 'filtroMes'].forEach(id => {
-        const el = document.getElementById(id);
-        el.oninput = atualizarTela;
-        el.onchange = atualizarTela;
-      });
+      document.getElementById('filtroBusca').oninput = atualizarTela;
     }
 
     function limparFiltros() {
       document.getElementById('filtroBusca').value = '';
-      document.getElementById('filtroLab').value = '';
-      document.getElementById('filtroStatus').value = '';
-      document.getElementById('filtroCC').value = '';
-      document.getElementById('filtroMes').value = '';
+      Object.keys(selecionados).forEach(k => selecionados[k].clear());
+      sincronizarCheckboxes();
       atualizarTela();
     }
 
@@ -707,21 +889,21 @@
       });
     }
 
+    function bateFiltroCc(cc) {
+      if (!selecionados.cc.size) return true;
+      const ehSim = cc.toUpperCase() === 'SIM';
+      return [...selecionados.cc].some(v => (v === 'SIM' ? ehSim : !ehSim));
+    }
+
     function atualizarTela() {
       const busca = document.getElementById('filtroBusca').value.toLowerCase();
-      const fLab = document.getElementById('filtroLab').value;
-      const fStatus = document.getElementById('filtroStatus').value;
-      const fCC = document.getElementById('filtroCC').value;
-      const fMes = document.getElementById('filtroMes').value;
 
       let filtrados = dadosAtuais.filter(d => {
         const matchBusca = !busca || d.id.toLowerCase().includes(busca) || d.lab.toLowerCase().includes(busca);
-        const matchLab = !fLab || d.lab === fLab;
-        const matchStatus = !fStatus || d.status === fStatus;
-        const matchMes = !fMes || d.mesAno === fMes;
-        let matchCC = true;
-        if (fCC === 'SIM') matchCC = d.cc.toUpperCase() === 'SIM';
-        if (fCC === 'NAO') matchCC = d.cc.toUpperCase() !== 'SIM';
+        const matchLab = !selecionados.lab.size || selecionados.lab.has(d.lab);
+        const matchStatus = !selecionados.status.size || selecionados.status.has(d.status);
+        const matchMes = !selecionados.mes.size || selecionados.mes.has(d.mesAno);
+        const matchCC = bateFiltroCc(d.cc);
         return matchBusca && matchLab && matchStatus && matchCC && matchMes;
       });
 
@@ -760,13 +942,16 @@
     }
 
     function atualizarResumoImpressao(total) {
-      const fLab = document.getElementById('filtroLab').value || 'Todos';
-      const fStatus = document.getElementById('filtroStatus').value || 'Todos';
-      const fMes = document.getElementById('filtroMes').value || 'Todos';
+      const fLab = selecionados.lab.size ? [...selecionados.lab].join(', ') : 'Todos';
+      const fStatus = selecionados.status.size ? [...selecionados.status].join(', ') : 'Todos';
+      const fCc = selecionados.cc.size
+        ? [...selecionados.cc].map(v => (OPCOES_CC.find(o => o.value === v) || { label: v }).label).join(', ')
+        : 'Todas';
+      const fMes = selecionados.mes.size ? [...selecionados.mes].join(', ') : 'Todos';
       const agora = new Date().toLocaleString('pt-BR');
       document.getElementById('resumoImpressao').innerHTML =
         `<strong>Controle de Amostras Enviadas para Laboratório Externo (FOR 184 REV 00)</strong> — Emitido em ${agora} | <strong>${total}</strong> registro(s)<br>` +
-        `<span>Laboratório: ${fLab} • Status: ${fStatus} • Mês: ${fMes}</span>`;
+        `<span>Laboratório: ${fLab} • Status: ${fStatus} • CC: ${fCc} • Mês: ${fMes}</span>`;
     }
 
     function imprimirFiltrados() {
