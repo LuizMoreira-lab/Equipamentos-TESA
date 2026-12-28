@@ -290,10 +290,18 @@
       display: flex;
       flex-direction: column;
     }
+    .chart-card.full-width {
+      grid-column: 1 / -1;
+    }
     .chart-card h3 { margin: 0 0 12px; font-size: 15px; color: var(--text); flex-shrink: 0; }
     .chart-box {
       position: relative;
       height: 320px;
+      width: 100%;
+    }
+    .chart-box-prazo {
+      position: relative;
+      height: 280px;
       width: 100%;
     }
 
@@ -525,6 +533,12 @@
           <canvas id="chartLab"></canvas>
         </div>
       </div>
+      <div class="chart-card full-width">
+        <h3>Pontualidade das Entregas (Relatório Liberado vs. Previsão)</h3>
+        <div class="chart-box-prazo">
+          <canvas id="chartPrazo"></canvas>
+        </div>
+      </div>
     </div>
 
     <div class="table-card">
@@ -582,6 +596,7 @@
     let ordemAsc = false;
     let chartStatusInst = null;
     let chartLabInst = null;
+    let chartPrazoInst = null;
 
     const selecionados = {
       lab: new Set(),
@@ -999,10 +1014,21 @@
     function atualizarGraficos(dados) {
       const porStatus = {};
       const porLab = {};
+      let antesPrazo = 0;
+      let noPrazo = 0;
+      let foraPrazo = 0;
 
       dados.forEach(d => {
         porStatus[d.status] = (porStatus[d.status] || 0) + 1;
         porLab[d.lab] = (porLab[d.lab] || 0) + 1;
+
+        if (d.prevRel && d.prevRel.obj && d.relLib && d.relLib.obj) {
+          const prev = d.prevRel.obj.getTime();
+          const lib = d.relLib.obj.getTime();
+          if (lib < prev) antesPrazo++;
+          else if (lib === prev) noPrazo++;
+          else foraPrazo++;
+        }
       });
 
       const labsOrdenados = Object.keys(porLab).sort((a, b) => porLab[b] - porLab[a]);
@@ -1046,6 +1072,36 @@
           scales: {
             x: { ticks: { color: corTextoNegrito, font: fonteNegrito } },
             y: { ticks: { autoSkip: false, color: corTextoNegrito, font: fonteNegrito } }
+          }
+        }
+      });
+
+      if (chartPrazoInst) chartPrazoInst.destroy();
+      chartPrazoInst = new Chart(document.getElementById('chartPrazo'), {
+        type: 'bar',
+        data: {
+          labels: [
+            'Entregues no Prazo',
+            'Entregues Fora do Prazo',
+            'Entregues Antes do Prazo'
+          ],
+          datasets: [{
+            label: 'Quantidade',
+            data: [noPrazo, foraPrazo, antesPrazo],
+            backgroundColor: ['#16a34a', '#dc2626', '#0284c7'],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: corTextoNegrito, font: fonteNegrito } },
+            y: {
+              beginAtZero: true,
+              ticks: { precision: 0, color: corTextoNegrito, font: fonteNegrito }
+            }
           }
         }
       });
