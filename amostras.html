@@ -293,7 +293,17 @@
     .chart-card.full-width {
       grid-column: 1 / -1;
     }
-    .chart-card h3 { margin: 0 0 12px; font-size: 15px; color: var(--text); flex-shrink: 0; }
+    .chart-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      flex-shrink: 0;
+    }
+    .chart-card h3 { margin: 0; font-size: 15px; color: var(--text); }
+    .chart-sub { font-size: 12px; color: var(--muted); font-weight: 600; }
     .chart-box {
       position: relative;
       height: 320px;
@@ -522,19 +532,26 @@
 
     <div class="charts">
       <div class="chart-card">
-        <h3>Amostras por Status</h3>
+        <div class="chart-card-head">
+          <h3>Amostras por Status</h3>
+        </div>
         <div class="chart-box">
           <canvas id="chartStatus"></canvas>
         </div>
       </div>
       <div class="chart-card">
-        <h3>Amostras por Laboratório Externo</h3>
+        <div class="chart-card-head">
+          <h3>Amostras por Laboratório Externo</h3>
+        </div>
         <div class="chart-box">
           <canvas id="chartLab"></canvas>
         </div>
       </div>
       <div class="chart-card full-width">
-        <h3>Pontualidade das Entregas (Relatório Liberado vs. Previsão)</h3>
+        <div class="chart-card-head">
+          <h3>Pontualidade das Entregas (Relatório Liberado vs. Previsão)</h3>
+          <span class="chart-sub" id="subPrazo">Base: 0 finalizadas com datas</span>
+        </div>
         <div class="chart-box-prazo">
           <canvas id="chartPrazo"></canvas>
         </div>
@@ -1017,19 +1034,27 @@
       let antesPrazo = 0;
       let noPrazo = 0;
       let foraPrazo = 0;
+      let baseFinalizadas = 0;
 
       dados.forEach(d => {
         porStatus[d.status] = (porStatus[d.status] || 0) + 1;
         porLab[d.lab] = (porLab[d.lab] || 0) + 1;
 
-        if (d.prevRel && d.prevRel.obj && d.relLib && d.relLib.obj) {
+        const ehFinalizada = d.status && d.status.toUpperCase().includes('FINALIZADO');
+        if (ehFinalizada && d.prevRel && d.prevRel.obj && d.relLib && d.relLib.obj) {
           const prev = d.prevRel.obj.getTime();
           const lib = d.relLib.obj.getTime();
+          baseFinalizadas++;
           if (lib < prev) antesPrazo++;
           else if (lib === prev) noPrazo++;
           else foraPrazo++;
         }
       });
+
+      const subPrazo = document.getElementById('subPrazo');
+      if (subPrazo) {
+        subPrazo.textContent = `Base: ${baseFinalizadas.toLocaleString('pt-BR')} finalizadas com datas`;
+      }
 
       const labsOrdenados = Object.keys(porLab).sort((a, b) => porLab[b] - porLab[a]);
 
