@@ -178,14 +178,95 @@
       border-radius: 10px;
       border: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 12px;
       margin-bottom: 20px;
       box-shadow: 0 1px 2px rgba(0,0,0,0.04);
     }
     .filters label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
-    .filters select, .filters input {
+    .filters input {
       width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; background: #ffffff;
+    }
+
+    .multi-filter {
+      position: relative;
+    }
+    .multi-btn {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+      background: #ffffff;
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .multi-btn span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .multi-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      max-height: 280px;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+      z-index: 40;
+      padding: 6px;
+    }
+    .multi-filter.open .multi-panel {
+      display: block;
+    }
+    .multi-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--text);
+      margin: 0 !important;
+    }
+    .multi-option:hover {
+      background: var(--card);
+    }
+    .multi-option input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+      accent-color: var(--primary);
+    }
+    .multi-actions {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 6px 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 4px;
+    }
+    .multi-actions button {
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+    .multi-actions button:hover {
+      text-decoration: underline;
     }
 
     .kpis {
@@ -348,25 +429,13 @@
     th.sortable:hover { background: #cbd5e1; color: #0f172a; }
     tr:hover { background: #ffffff; }
 
-    tr.row-vencido {
-      background: #fef2f2;
-    }
-    tr.row-vencido td:first-child {
-      box-shadow: inset 4px 0 0 var(--danger);
-    }
-    tr.row-vencido:hover {
-      background: #fee2e2;
-    }
+    tr.row-vencido { background: #fef2f2; }
+    tr.row-vencido td:first-child { box-shadow: inset 4px 0 0 var(--danger); }
+    tr.row-vencido:hover { background: #fee2e2; }
 
-    tr.row-vencendo {
-      background: #fffbeb;
-    }
-    tr.row-vencendo td:first-child {
-      box-shadow: inset 4px 0 0 var(--warn);
-    }
-    tr.row-vencendo:hover {
-      background: #fef3c7;
-    }
+    tr.row-vencendo { background: #fffbeb; }
+    tr.row-vencendo td:first-child { box-shadow: inset 4px 0 0 var(--warn); }
+    tr.row-vencendo:hover { background: #fef3c7; }
 
     .badge {
       padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; display: inline-block; white-space: nowrap;
@@ -379,56 +448,17 @@
     #erroMsg { background: #fee2e2; color: #991b1b; padding: 12px; border-radius: 8px; display: none; margin-bottom: 16px; }
 
     @media print {
-      @page {
-        size: landscape;
-        margin: 10mm;
-      }
-      body {
-        background: #ffffff !important;
-        padding: 0 !important;
-        color: #000000 !important;
-      }
-      .top-bar,
-      .tabs,
-      .filters,
-      .kpis,
-      .charts,
-      .table-actions,
-      #erroMsg {
-        display: none !important;
-      }
-      .print-summary {
-        display: block !important;
-        background: #ffffff !important;
-        border-color: #64748b !important;
-      }
-      .table-card {
-        background: #ffffff !important;
-        border: none !important;
-        box-shadow: none !important;
-        padding: 0 !important;
-        overflow: visible !important;
-      }
-      table {
-        font-size: 11px;
-      }
-      th, td {
-        padding: 6px 8px;
-        border-bottom: 1px solid #94a3b8;
-      }
-      th {
-        background: #f1f5f9 !important;
-        color: #000000 !important;
-      }
-      tr.row-vencido {
-        background: #fef2f2 !important;
-      }
-      tr.row-vencendo {
-        background: #fffbeb !important;
-      }
-      .badge {
-        border: 1px solid #64748b;
-      }
+      @page { size: landscape; margin: 10mm; }
+      body { background: #ffffff !important; padding: 0 !important; color: #000000 !important; }
+      .top-bar, .tabs, .filters, .kpis, .charts, .table-actions, #erroMsg { display: none !important; }
+      .print-summary { display: block !important; background: #ffffff !important; border-color: #64748b !important; }
+      .table-card { background: #ffffff !important; border: none !important; box-shadow: none !important; padding: 0 !important; overflow: visible !important; }
+      table { font-size: 11px; }
+      th, td { padding: 6px 8px; border-bottom: 1px solid #94a3b8; }
+      th { background: #f1f5f9 !important; color: #000000 !important; }
+      tr.row-vencido { background: #fef2f2 !important; }
+      tr.row-vencendo { background: #fffbeb !important; }
+      .badge { border: 1px solid #64748b; }
     }
   </style>
 </head>
@@ -483,25 +513,29 @@
         <label id="labelBusca">Buscar Equipamento ou TAG</label>
         <input type="text" id="filtroBusca" placeholder="Ex: CE-001 ou Capela..." />
       </div>
-      <div>
-        <label>Status</label>
-        <select id="filtroStatus"><option value="">Todos</option></select>
+
+      <div class="multi-filter" id="mfStatus">
+        <label>Status (múltiplos)</label>
+        <button type="button" class="multi-btn" onclick="toggleMultiFilter('mfStatus', event)">
+          <span id="txtStatus">Todos</span> ▾
+        </button>
+        <div class="multi-panel" id="panelStatus"></div>
       </div>
-      <div>
-        <label>Local</label>
-        <select id="filtroLocal"><option value="">Todos</option></select>
+
+      <div class="multi-filter" id="mfLocal">
+        <label>Local (múltiplos)</label>
+        <button type="button" class="multi-btn" onclick="toggleMultiFilter('mfLocal', event)">
+          <span id="txtLocal">Todos</span> ▾
+        </button>
+        <div class="multi-panel" id="panelLocal"></div>
       </div>
-      <div>
-        <label>Situação da Calibração</label>
-        <select id="filtroCalibracao">
-          <option value="">Todas</option>
-          <option value="EM_DIA">Em dia</option>
-          <option value="VENCENDO_6M">Vencendo em 6 meses</option>
-          <option value="VENCENDO">Vencendo (próximos 60 dias)</option>
-          <option value="VENCIDO">Vencido</option>
-          <option value="NAO_CALIBRADO">Não calibrado</option>
-          <option value="NAO_APLICA">Não exige calibração</option>
-        </select>
+
+      <div class="multi-filter" id="mfCalibracao">
+        <label>Situação da Calibração (múltiplos)</label>
+        <button type="button" class="multi-btn" onclick="toggleMultiFilter('mfCalibracao', event)">
+          <span id="txtCalibracao">Todas</span> ▾
+        </button>
+        <div class="multi-panel" id="panelCalibracao"></div>
       </div>
     </div>
 
@@ -594,6 +628,15 @@
 
   <script>
     const ARQUIVO_EXCEL = 'FOR 122 REV01 - Registro de Equipamentos e Programa de Calibração.xlsx';
+    const OPCOES_CALIBRACAO = [
+      { value: 'EM_DIA', label: 'Em dia' },
+      { value: 'VENCENDO_6M', label: 'Vencendo em 6 meses (incl. vencidos e 60d)' },
+      { value: 'VENCENDO', label: 'Vencendo (próximos 60 dias)' },
+      { value: 'VENCIDO', label: 'Vencido' },
+      { value: 'NAO_CALIBRADO', label: 'Não calibrado' },
+      { value: 'NAO_APLICA', label: 'Não exige calibração' }
+    ];
+
     let workbookGlobal = null;
     let abaAtual = 'EQUIPAMENTO';
     let dadosAtuais = [];
@@ -602,6 +645,12 @@
     let chartStatusInst = null;
     let chartLocalInst = null;
     let chartSituacaoInst = null;
+
+    const selecionados = {
+      status: new Set(),
+      local: new Set(),
+      calibracao: new Set()
+    };
 
     const fonteNegrito = {
       family: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
@@ -623,12 +672,21 @@
       menu.querySelector('.nav-trigger').setAttribute('aria-expanded', String(aberto));
     }
 
+    function toggleMultiFilter(id, event) {
+      event.stopPropagation();
+      const alvo = document.getElementById(id);
+      const jaAberto = alvo.classList.contains('open');
+      document.querySelectorAll('.multi-filter').forEach(el => el.classList.remove('open'));
+      if (!jaAberto) alvo.classList.add('open');
+    }
+
     document.addEventListener('click', () => {
       const menu = document.getElementById('menuDashboards');
       if (menu) {
         menu.classList.remove('open');
         menu.querySelector('.nav-trigger').setAttribute('aria-expanded', 'false');
       }
+      document.querySelectorAll('.multi-filter').forEach(el => el.classList.remove('open'));
     });
 
     function limparTexto(val) {
@@ -674,6 +732,30 @@
       }
     }
 
+    function obterLimiteSeisMeses() {
+      const limite = new Date();
+      limite.setHours(0, 0, 0, 0);
+      limite.setMonth(limite.getMonth() + 6);
+      return limite;
+    }
+
+    function bateFiltroCalibracao(item, filtro) {
+      const codigo = item.sit.codigo;
+      const diff = item.sit.diffDias;
+      const dataLimite = item.sit.dataLimite;
+
+      if (filtro === 'VENCENDO_6M') {
+        if (codigo === 'NAO_CALIBRADO' || codigo === 'NAO_APLICA') return false;
+        if (codigo === 'VENCIDO') return true;
+        if (dataLimite instanceof Date && !Number.isNaN(dataLimite.getTime())) {
+          return dataLimite <= obterLimiteSeisMeses();
+        }
+        return Number.isFinite(diff) && diff <= 180;
+      }
+
+      return codigo === filtro;
+    }
+
     function normalizarChave(obj, trecho) {
       const chave = Object.keys(obj).find(k => k.toUpperCase().includes(trecho.toUpperCase()));
       return chave ? limparTexto(obj[chave]) : '';
@@ -698,15 +780,11 @@
 
     function atualizarBotaoEIndicadoresOrdem() {
       const btn = document.getElementById('btnDirecaoOrdem');
-      if (btn) {
-        btn.textContent = ordemAsc ? 'Crescente ↑' : 'Decrescente ↓';
-      }
+      if (btn) btn.textContent = ordemAsc ? 'Crescente ↑' : 'Decrescente ↓';
       const campoAtual = document.getElementById('ordenarCampo').value;
       ['tag', 'descricao', 'local', 'status', 'proxCalib', 'situacao'].forEach(col => {
         const ind = document.getElementById(`ind-${col}`);
-        if (ind) {
-          ind.textContent = campoAtual === col ? (ordemAsc ? '↑' : '↓') : '';
-        }
+        if (ind) ind.textContent = campoAtual === col ? (ordemAsc ? '↑' : '↓') : '';
       });
     }
 
@@ -717,9 +795,8 @@
 
     function ordenarPorColuna(campo) {
       const selectCampo = document.getElementById('ordenarCampo');
-      if (selectCampo.value === campo) {
-        ordemAsc = !ordemAsc;
-      } else {
+      if (selectCampo.value === campo) ordemAsc = !ordemAsc;
+      else {
         selectCampo.value = campo;
         ordemAsc = true;
       }
@@ -735,9 +812,7 @@
 
         if (campo === 'urgencia') {
           cmp = a.sit.diffDias - b.sit.diffDias;
-          if (cmp === 0) {
-            cmp = a.tag.localeCompare(b.tag, 'pt-BR', { numeric: true, sensitivity: 'base' });
-          }
+          if (cmp === 0) cmp = a.tag.localeCompare(b.tag, 'pt-BR', { numeric: true, sensitivity: 'base' });
           return cmp * fator;
         }
 
@@ -748,17 +823,10 @@
           return a.tag.localeCompare(b.tag, 'pt-BR', { numeric: true, sensitivity: 'base' }) * fator;
         }
 
-        if (campo === 'situacao') {
-          cmp = a.sit.label.localeCompare(b.sit.label, 'pt-BR', { sensitivity: 'base' });
-        } else {
-          const valA = a[campo] || '';
-          const valB = b[campo] || '';
-          cmp = valA.localeCompare(valB, 'pt-BR', { numeric: true, sensitivity: 'base' });
-        }
+        if (campo === 'situacao') cmp = a.sit.label.localeCompare(b.sit.label, 'pt-BR', { sensitivity: 'base' });
+        else cmp = (a[campo] || '').localeCompare(b[campo] || '', 'pt-BR', { numeric: true, sensitivity: 'base' });
 
-        if (cmp === 0) {
-          cmp = a.tag.localeCompare(b.tag, 'pt-BR', { numeric: true, sensitivity: 'base' });
-        }
+        if (cmp === 0) cmp = a.tag.localeCompare(b.tag, 'pt-BR', { numeric: true, sensitivity: 'base' });
         return cmp * fator;
       });
     }
@@ -784,17 +852,92 @@
       document.getElementById('btnVidraria').classList.toggle('active', novaAba === 'VIDRARIA');
 
       document.getElementById('filtroBusca').value = '';
-      document.getElementById('filtroCalibracao').value = '';
+      selecionados.status.clear();
+      selecionados.local.clear();
+      selecionados.calibracao.clear();
 
       carregarAba(novaAba);
     }
 
     function limparFiltros() {
       document.getElementById('filtroBusca').value = '';
-      document.getElementById('filtroStatus').value = '';
-      document.getElementById('filtroLocal').value = '';
-      document.getElementById('filtroCalibracao').value = '';
+      selecionados.status.clear();
+      selecionados.local.clear();
+      selecionados.calibracao.clear();
+      sincronizarCheckboxes();
       atualizarTela();
+    }
+
+    function renderizarMultiPainel(tipo, opcoes, textoPadrao) {
+      const panel = document.getElementById(`panel${tipo.charAt(0).toUpperCase() + tipo.slice(1)}`);
+      const acoes = `
+        <div class="multi-actions">
+          <button type="button" onclick="limparMulti('${tipo}', event)">Limpar</button>
+          <button type="button" onclick="fecharMulti('${tipo}', event)">OK</button>
+        </div>
+      `;
+      const itens = opcoes.map(op => {
+        const valor = typeof op === 'string' ? op : op.value;
+        const rotulo = typeof op === 'string' ? op : op.label;
+        const checked = selecionados[tipo].has(valor) ? 'checked' : '';
+        return `
+          <label class="multi-option" onclick="event.stopPropagation()">
+            <input type="checkbox" value="${valor.replace(/"/g, '&quot;')}" ${checked} onchange="onToggleMulti('${tipo}', this)" />
+            <span>${rotulo}</span>
+          </label>
+        `;
+      }).join('');
+      panel.innerHTML = acoes + itens;
+      atualizarRotuloMulti(tipo, textoPadrao);
+    }
+
+    function onToggleMulti(tipo, checkbox) {
+      if (checkbox.checked) selecionados[tipo].add(checkbox.value);
+      else selecionados[tipo].delete(checkbox.value);
+      const padrao = tipo === 'calibracao' ? 'Todas' : 'Todos';
+      atualizarRotuloMulti(tipo, padrao);
+      atualizarTela();
+    }
+
+    function limparMulti(tipo, event) {
+      event.stopPropagation();
+      selecionados[tipo].clear();
+      sincronizarCheckboxes();
+      atualizarTela();
+    }
+
+    function fecharMulti(tipo, event) {
+      event.stopPropagation();
+      const mapId = { status: 'mfStatus', local: 'mfLocal', calibracao: 'mfCalibracao' };
+      document.getElementById(mapId[tipo]).classList.remove('open');
+    }
+
+    function sincronizarCheckboxes() {
+      ['status', 'local', 'calibracao'].forEach(tipo => {
+        const panel = document.getElementById(`panel${tipo.charAt(0).toUpperCase() + tipo.slice(1)}`);
+        panel.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+          cb.checked = selecionados[tipo].has(cb.value);
+        });
+        atualizarRotuloMulti(tipo, tipo === 'calibracao' ? 'Todas' : 'Todos');
+      });
+    }
+
+    function atualizarRotuloMulti(tipo, padrao) {
+      const mapTxt = { status: 'txtStatus', local: 'txtLocal', calibracao: 'txtCalibracao' };
+      const el = document.getElementById(mapTxt[tipo]);
+      const vals = [...selecionados[tipo]];
+      if (!vals.length) {
+        el.textContent = padrao;
+      } else if (vals.length === 1) {
+        if (tipo === 'calibracao') {
+          const found = OPCOES_CALIBRACAO.find(o => o.value === vals[0]);
+          el.textContent = found ? found.label : vals[0];
+        } else {
+          el.textContent = vals[0];
+        }
+      } else {
+        el.textContent = `${vals.length} selecionados`;
+      }
     }
 
     function montarLinhasExportacao(lista) {
@@ -841,19 +984,20 @@
 
     function atualizarResumoImpressao(totalItens) {
       const busca = document.getElementById('filtroBusca').value.trim();
-      const fStatus = document.getElementById('filtroStatus').value;
-      const fLocal = document.getElementById('filtroLocal').value;
-      const selCalib = document.getElementById('filtroCalibracao');
-      const fCalibLabel = selCalib.value ? selCalib.options[selCalib.selectedIndex].text : 'Todas';
+      const fStatus = selecionados.status.size ? [...selecionados.status].join(', ') : 'Todos';
+      const fLocal = selecionados.local.size ? [...selecionados.local].join(', ') : 'Todos';
+      const fCalib = selecionados.calibracao.size
+        ? [...selecionados.calibracao].map(v => (OPCOES_CALIBRACAO.find(o => o.value === v) || { label: v }).label).join(', ')
+        : 'Todas';
       const docInfo = document.getElementById('docInfo').textContent;
       const agora = new Date().toLocaleString('pt-BR');
 
       const partesFiltro = [
         `Aba: ${abaAtual === 'VIDRARIA' ? 'Vidrarias' : 'Equipamentos'}`,
         `Busca: ${busca || 'Nenhuma'}`,
-        `Status: ${fStatus || 'Todos'}`,
-        `Local: ${fLocal || 'Todos'}`,
-        `Situação: ${fCalibLabel}`
+        `Status: ${fStatus}`,
+        `Local: ${fLocal}`,
+        `Situação: ${fCalib}`
       ];
 
       document.getElementById('resumoImpressao').innerHTML =
@@ -928,19 +1072,11 @@
       );
       const localSet = ordenarLocaisLabPrimeiro([...new Set(dadosAtuais.map(d => d.local))]);
 
-      const selStatus = document.getElementById('filtroStatus');
-      selStatus.innerHTML = '<option value="">Todos</option>';
-      statusSet.forEach(s => selStatus.innerHTML += `<option value="${s}">${s}</option>`);
+      renderizarMultiPainel('status', statusSet, 'Todos');
+      renderizarMultiPainel('local', localSet, 'Todos');
+      renderizarMultiPainel('calibracao', OPCOES_CALIBRACAO, 'Todas');
 
-      const selLocal = document.getElementById('filtroLocal');
-      selLocal.innerHTML = '<option value="">Todos</option>';
-      localSet.forEach(l => selLocal.innerHTML += `<option value="${l}">${l}</option>`);
-
-      ['filtroBusca', 'filtroStatus', 'filtroLocal', 'filtroCalibracao'].forEach(id => {
-        const el = document.getElementById(id);
-        el.oninput = atualizarTela;
-        el.onchange = atualizarTela;
-      });
+      document.getElementById('filtroBusca').oninput = atualizarTela;
     }
 
     function classeDestaqueLinha(sitCodigo) {
@@ -951,18 +1087,18 @@
 
     function atualizarTela() {
       const busca = document.getElementById('filtroBusca').value.toLowerCase();
-      const fStatus = document.getElementById('filtroStatus').value;
-      const fLocal = document.getElementById('filtroLocal').value;
-      const fCalib = document.getElementById('filtroCalibracao').value;
 
       let filtrados = dadosAtuais.filter(d => {
         const matchBusca = !busca
           || d.tag.toLowerCase().includes(busca)
           || d.descricao.toLowerCase().includes(busca)
           || d.marca.toLowerCase().includes(busca);
-        const matchStatus = !fStatus || d.status === fStatus;
-        const matchLocal = !fLocal || d.local === fLocal;
-        const matchCalib = !fCalib || d.sit.codigo === fCalib;
+
+        const matchStatus = !selecionados.status.size || selecionados.status.has(d.status);
+        const matchLocal = !selecionados.local.size || selecionados.local.has(d.local);
+        const matchCalib = !selecionados.calibracao.size
+          || [...selecionados.calibracao].some(f => bateFiltroCalibracao(d, f));
+
         return matchBusca && matchStatus && matchLocal && matchCalib;
       });
 
@@ -1041,10 +1177,7 @@
           plugins: {
             legend: {
               position: 'bottom',
-              labels: {
-                color: corTextoNegrito,
-                font: fonteNegrito
-              }
+              labels: { color: corTextoNegrito, font: fonteNegrito }
             }
           }
         }
@@ -1068,19 +1201,8 @@
           maintainAspectRatio: false,
           plugins: { legend: { display: false } },
           scales: {
-            x: {
-              ticks: {
-                color: corTextoNegrito,
-                font: fonteNegrito
-              }
-            },
-            y: {
-              ticks: {
-                autoSkip: false,
-                color: corTextoNegrito,
-                font: fonteNegrito
-              }
-            }
+            x: { ticks: { color: corTextoNegrito, font: fonteNegrito } },
+            y: { ticks: { autoSkip: false, color: corTextoNegrito, font: fonteNegrito } }
           }
         }
       });
@@ -1116,19 +1238,10 @@
           maintainAspectRatio: false,
           plugins: { legend: { display: false } },
           scales: {
-            x: {
-              ticks: {
-                color: corTextoNegrito,
-                font: fonteNegrito
-              }
-            },
+            x: { ticks: { color: corTextoNegrito, font: fonteNegrito } },
             y: {
               beginAtZero: true,
-              ticks: {
-                precision: 0,
-                color: corTextoNegrito,
-                font: fonteNegrito
-              }
+              ticks: { precision: 0, color: corTextoNegrito, font: fonteNegrito }
             }
           }
         }
